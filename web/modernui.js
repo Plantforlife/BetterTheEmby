@@ -201,8 +201,12 @@
     // layout's own buttons and the context menu all end in playbackManager.play. Chrome hands an intent: link to the
     // player: the file itself (static, no transcoding), the chosen version, the title, and where Emby would have
     // started. Audio, photos, Live TV, remote files and casting stay with Emby. Not in Emby's own apps (NativeShell),
-    // whose web views don't follow intent: links.
-    var ANDROID = /Android/i.test(navigator.userAgent) && !window.NativeShell;
+    // whose web views don't follow intent: links. An Android browser asked for the desktop site (Edge on Android does
+    // it by default on some devices) says "X11; Linux x86_64" and not Android; a touch screen as the main pointer tells
+    // it apart from a Linux desktop.
+    var ANDROID = !window.NativeShell && (/Android/i.test(navigator.userAgent) ||
+        (/\bLinux\b/.test(navigator.userAgent) && !/CrOS/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 &&
+            !!(window.matchMedia && matchMedia('(pointer: coarse)').matches)));
     function patchExternalPlayer(manager) {
         if (SETTINGS.externalPlayer !== true || !ANDROID || !manager || manager.__muiExternal) return;
         manager.__muiExternal = true;

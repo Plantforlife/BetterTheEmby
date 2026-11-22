@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased (1.0.3.2 on the test server)
+## Unreleased (1.0.3.3 on the test server)
 
 - Android: videos can play in an external player, REX Player by default. New settings **External player on Android** (off by default) and **Package of the external player** (`xyz.mpv.rex`; empty lets Android ask). With it on, in an Android browser or the web client added to the home screen, every way of playing a video (play and resume buttons, episode and Continue Watching cards, the phone layout's buttons, the context menu) opens the file itself in that player, not transcoded, in the chosen version, with its title and from where Emby would have started. Music, Live TV, remote files and casting stay with Emby.
+- Android browsers showing the desktop site (Edge on Android, whose user agent then reads "X11; Linux x86_64") count as Android too, by a touch screen as the main pointer; they played videos in the browser.
 
 ## 1.0.2.1 — 2026-11-07
 

@@ -231,7 +231,7 @@ A video with several files (versions) has a *Version* picker on its detail page:
 
 ## External player on Android
 
-With `EnableExternalPlayer`, `patchExternalPlayer()` in `modernui.js` wraps `playbackManager.play` on Android (`/Android/` in the user agent, and not in Emby's own apps, which set `window.NativeShell`). Everything that plays something ends there: the detail page's play and resume buttons, episode and Continue Watching cards, the phone layout's play button (it clicks Emby's own button or calls `playbackactions.play`) and the context menu.
+With `EnableExternalPlayer`, `patchExternalPlayer()` in `modernui.js` wraps `playbackManager.play` on Android (`/Android/` in the user agent, or a Linux user agent with a touch screen as the main pointer, `(pointer: coarse)` and `maxTouchPoints`, for Android browsers showing the desktop site, such as Edge, which say `X11; Linux x86_64`; not in Emby's own apps, which set `window.NativeShell`). Everything that plays something ends there: the detail page's play and resume buttons, episode and Continue Watching cards, the phone layout's play button (it clicks Emby's own button or calls `playbackactions.play`) and the context menu.
 
 - For a video it fetches the item (`/Users/{user}/Items/{id}`), takes the media source asked for (`mediaSourceId`, the version picked on the page) among those with `Protocol: File`, and opens an intent: link instead of starting Emby's player:
   `intent://<server>/emby/Videos/{id}/stream.{container}?Static=true&MediaSourceId=…&api_key=…#Intent;scheme=http;action=android.intent.action.VIEW;type=video/*;package=xyz.mpv.rex;S.title=…;i.position=…;end`
