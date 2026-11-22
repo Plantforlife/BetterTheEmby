@@ -28,7 +28,7 @@ Dashboard → Plugins → BetterTheEmby → Settings. The server writes the web-
 | `FolderTabs` | empty | Music libraries whose tabs are their folders (JSON, see [Folder tabs](#folder-tabs)). |
 | `EnableShortVersionNames` | on | A detail page's version picker shows what follows the first " - " of each name (see [Short version names](#short-version-names)). |
 | `EnableExternalPlayer` | off | On Android, videos play in an external player (see [External player on Android](#external-player-on-android)). |
-| `ExternalPlayerPackage` | `xyz.mpv.rex` | That player's Android package (REX Player); empty lets Android ask which app. |
+| `ExternalPlayerPackage` | `xyz.mpv.rex` | That player's Android package (REX Player); empty is REX Player too. |
 | `EnableSmartSearch` | on | Title search (see [Search](#search)). |
 | `EnablePinyinSearch` | on | Pinyin and pinyin initials in search. |
 | `EnablePinyinIndex` | on | The A–Z index beside library grids shows pinyin initials. |
@@ -237,7 +237,8 @@ With `EnableExternalPlayer`, `patchExternalPlayer()` in `modernui.js` wraps `pla
   `intent://<server>/emby/Videos/{id}/stream.{container}?Static=true&MediaSourceId=…&api_key=…#Intent;scheme=http;action=android.intent.action.VIEW;type=video/*;package=xyz.mpv.rex;S.title=…;i.position=…;end`
 - `Static=true` streams the file itself with range requests (seeking works, no transcoding). `S.title` is the item's name (`Series S01E02 Name` for an episode); `i.position` is `startPositionTicks` in milliseconds, so resume starts where Emby would have. REX Player (an mpv-android fork, `xyz.mpv.rex`) reads both extras; its `PlayerActivity` takes `http`/`https` with `video/*` and the `BROWSABLE` category, which Chrome requires for intent: links.
 - Anything else goes on to Emby's own `play`: audio, photos, Live TV (`TvChannel`, `Program`), remote sources, items that can't be fetched, and playback while a remote player (casting) is selected.
-- Chrome follows an intent: link only within a few seconds of a tap; the item lookup takes well under that. Without a package, or with an empty one, Android asks which app to use; with a package that isn't installed, Chrome opens its Play Store page.
+- Chrome follows an intent: link only within a few seconds of a tap; the item lookup takes well under that. The link always names a package (`xyz.mpv.rex` when the setting is empty): Chromium opens an http(s) intent: link without one in the browser itself and never shows Android's app chooser, because players accept any http address and Chromium only counts apps registered for particular hosts or paths. With a package that isn't installed, Chrome opens its Play Store page.
+- An open web client keeps running the scripts it loaded: after a server restart Emby reconnects without reloading the page. `checkAssets()` asks for `index.html` again whenever the page comes back to the foreground (at most once a minute) and reloads the page when it names other `modernui.js` or settings files (a plugin update or saved settings), unless something is playing.
 - The external player doesn't report progress back, so Emby's resume position and played state aren't updated by it. Audio and subtitle choices on the page aren't passed on (the intent can't carry mpv's track options); the player picks the file's default tracks and lists the others. Subtitles in separate files aren't passed on either.
 
 ## Search

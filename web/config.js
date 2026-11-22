@@ -35,7 +35,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         externalPlayer: 'External player on Android',
         externalPlayerDesc: 'In Android browsers and the web client added to the home screen, videos go to the player below (the file itself, not transcoded, from where Emby would have started). Music, Live TV and casting stay as they are.',
         externalPlayerPackage: 'Package of the external player',
-        externalPlayerPackageDesc: 'REX Player is xyz.mpv.rex, mpv is is.xyz.mpv. Empty: Android asks which app to use every time.',
+        externalPlayerPackageDesc: 'REX Player is xyz.mpv.rex, mpv is is.xyz.mpv, VLC is org.videolan.vlc, MX Player is com.mxtech.videoplayer.ad. Empty: REX Player (browsers do not offer the Android app chooser for a web link, so one has to be named).',
         search: 'Search',
         smartSearch: 'Title search',
         smartSearchDesc: 'Shows, films, albums and album artists; albums also match their album artist. Episodes and songs match only their own name.',

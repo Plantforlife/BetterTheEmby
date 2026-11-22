@@ -250,10 +250,32 @@
             title = item.SeriesName + code + (title ? ' ' + title : '');
         }
         var ms = Math.round((options.startPositionTicks || 0) / 10000);
-        var pkg = String(SETTINGS.externalPlayerPackage || '').trim();
+        // Chromium opens an http(s) intent: link without a package in the browser itself, never in Android's app
+        // chooser (players take any http address, which it doesn't count as an app for the link), so a package is
+        // always named: REX Player when none is set.
+        var pkg = String(SETTINGS.externalPlayerPackage || '').trim() || 'xyz.mpv.rex';
         location.href = 'intent://' + m[2] + '#Intent;scheme=' + m[1].toLowerCase() + ';action=android.intent.action.VIEW;type=video/*;' +
-            (pkg ? 'package=' + pkg + ';' : '') + 'S.title=' + encodeURIComponent(title) + (ms > 0 ? ';i.position=' + ms : '') + ';end';
+            'package=' + pkg + ';S.title=' + encodeURIComponent(title) + (ms > 0 ? ';i.position=' + ms : '') + ';end';
         return true;
+    }
+
+    // After the plugin is updated or its settings are saved, an open web client keeps running the old scripts: Emby
+    // reconnects to the restarted server without reloading the page. When the page comes back to the foreground,
+    // index.html is asked for again, and if it names other plugin files the page reloads, unless something plays.
+    function ownAssets(doc) {
+        return Array.prototype.map.call(doc.querySelectorAll('script[src*="bettertheemby.settings.js"],script[src*="modernui.js"]'),
+            function (s) { return s.getAttribute('src'); }).sort().join('|');
+    }
+    var loadedAssets = ownAssets(document), assetsCheckedAt = 0;
+    function checkAssets() {
+        if (document.visibilityState !== 'visible' || !loadedAssets || Date.now() - assetsCheckedAt < 60000) return;
+        assetsCheckedAt = Date.now();
+        fetch('index.html', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
+            var now = html && ownAssets(new DOMParser().parseFromString(html, 'text/html'));
+            if (!now || now === loadedAssets) return;
+            try { if (pm && pm.isPlaying()) return; } catch (e) { }
+            location.reload();
+        }, function () { });
     }
 
     function playingAudio() { try { return !!(pm && pm.isPlayingAudio()); } catch (e) { return false; } }
@@ -4355,6 +4377,7 @@
         document.addEventListener('pointerdown', onPersonIntent, { passive: true, capture: true });
         document.addEventListener('pointerdown', notePhoneTap, { passive: true, capture: true });
         document.addEventListener('keydown', onInput, true);
+        document.addEventListener('visibilitychange', checkAssets);
         document.addEventListener('click', function (e) {
             if (!e.target || !e.target.closest) return;
             if (e.target.closest('.actionSheet')) lastPick = Date.now(); // a sort or filter pick refills the grid

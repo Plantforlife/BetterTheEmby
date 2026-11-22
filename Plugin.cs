@@ -60,7 +60,7 @@ namespace BetterTheEmby
         /// </summary>
         public bool EnableExternalPlayer { get; set; }
 
-        /// <summary>The Android package of that player (REX Player: xyz.mpv.rex). Empty: Android asks which app.</summary>
+        /// <summary>The Android package of that player (REX Player: xyz.mpv.rex). Empty: REX Player.</summary>
         public string ExternalPlayerPackage { get; set; } = "xyz.mpv.rex";
 
         // ----- search -----
