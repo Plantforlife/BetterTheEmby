@@ -59,6 +59,16 @@
                     <div class="fieldDescription checkboxFieldDescription" data-i18n="shortVersionNamesDesc">详情页的「版本」下拉框只显示第一个「 - 」之后的内容，去掉与标题重复的前缀。</div>
                 </div>
 
+                <h2 class="sectionTitle" data-i18n="playback">播放</h2>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableExternalPlayer" /><span data-i18n="externalPlayer">安卓上用外部播放器</span></label>
+                    <div class="fieldDescription checkboxFieldDescription" data-i18n="externalPlayerDesc">在安卓的浏览器或添加到主屏幕的网页里，视频交给下面的播放器播放（原始文件，不转码，从 Emby 本来开始的位置播起）。音乐、直播和投屏不受影响。</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="externalPlayerPackage" autocomplete="off" label="外部播放器的包名" data-i18n-label="externalPlayerPackage" />
+                    <div class="fieldDescription" data-i18n="externalPlayerPackageDesc">REX Player 是 xyz.mpv.rex，mpv 是 is.xyz.mpv。留空则每次由安卓询问用哪个应用。</div>
+                </div>
+
                 <h2 class="sectionTitle" data-i18n="search">搜索</h2>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" data-key="EnableSmartSearch" /><span data-i18n="smartSearch">按标题搜索</span></label>

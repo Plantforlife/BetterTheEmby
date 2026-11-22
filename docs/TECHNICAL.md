@@ -27,6 +27,8 @@ Dashboard → Plugins → BetterTheEmby → Settings. The server writes the web-
 | `EnableArtistFeed` | on | The **Artists** tab in music libraries. |
 | `FolderTabs` | empty | Music libraries whose tabs are their folders (JSON, see [Folder tabs](#folder-tabs)). |
 | `EnableShortVersionNames` | on | A detail page's version picker shows what follows the first " - " of each name (see [Short version names](#short-version-names)). |
+| `EnableExternalPlayer` | off | On Android, videos play in an external player (see [External player on Android](#external-player-on-android)). |
+| `ExternalPlayerPackage` | `xyz.mpv.rex` | That player's Android package (REX Player); empty lets Android ask which app. |
 | `EnableSmartSearch` | on | Title search (see [Search](#search)). |
 | `EnablePinyinSearch` | on | Pinyin and pinyin initials in search. |
 | `EnablePinyinIndex` | on | The A–Z index beside library grids shows pinyin initials. |
@@ -226,6 +228,17 @@ A video with several files (versions) has a *Version* picker on its detail page:
 - Video detail selectors (`select.detailTrackSelect`) and their desktop menus use the same 12px radius as detail artwork. Menus receive `.mui-video-select-menu`, clip overflow and have no scroller inset; rows have square internal corners and keep 10px text padding. This lets a highlight fill the menu width and be clipped by its outer corners without dark edge strips. The actual selected row (Emby's nonempty check-icon container, also used for the dot) stays light grey with dark text independently of hover/focus. Other select menus keep their own styling; phone menus remain native bottom sheets.
 - The picker's options are filled in when the page is built, so the global DOM observer rewrites them as they are added (before they are first painted), and `afterShow` covers a page already built. Choosing another version doesn't rebuild the options.
 - A name without `" - "`, or with nothing after it, is left as it is; only the first `" - "` counts (`HDR_HDR10 - Xcat` keeps its own). Titles that themselves contain `" - "` keep the rest of the title. Only the detail page's picker is changed, not the video player's own version menu.
+
+## External player on Android
+
+With `EnableExternalPlayer`, `patchExternalPlayer()` in `modernui.js` wraps `playbackManager.play` on Android (`/Android/` in the user agent, and not in Emby's own apps, which set `window.NativeShell`). Everything that plays something ends there: the detail page's play and resume buttons, episode and Continue Watching cards, the phone layout's play button (it clicks Emby's own button or calls `playbackactions.play`) and the context menu.
+
+- For a video it fetches the item (`/Users/{user}/Items/{id}`), takes the media source asked for (`mediaSourceId`, the version picked on the page) among those with `Protocol: File`, and opens an intent: link instead of starting Emby's player:
+  `intent://<server>/emby/Videos/{id}/stream.{container}?Static=true&MediaSourceId=…&api_key=…#Intent;scheme=http;action=android.intent.action.VIEW;type=video/*;package=xyz.mpv.rex;S.title=…;i.position=…;end`
+- `Static=true` streams the file itself with range requests (seeking works, no transcoding). `S.title` is the item's name (`Series S01E02 Name` for an episode); `i.position` is `startPositionTicks` in milliseconds, so resume starts where Emby would have. REX Player (an mpv-android fork, `xyz.mpv.rex`) reads both extras; its `PlayerActivity` takes `http`/`https` with `video/*` and the `BROWSABLE` category, which Chrome requires for intent: links.
+- Anything else goes on to Emby's own `play`: audio, photos, Live TV (`TvChannel`, `Program`), remote sources, items that can't be fetched, and playback while a remote player (casting) is selected.
+- Chrome follows an intent: link only within a few seconds of a tap; the item lookup takes well under that. Without a package, or with an empty one, Android asks which app to use; with a package that isn't installed, Chrome opens its Play Store page.
+- The external player doesn't report progress back, so Emby's resume position and played state aren't updated by it. Audio and subtitle choices on the page aren't passed on (the intent can't carry mpv's track options); the player picks the file's default tracks and lists the others. Subtitles in separate files aren't passed on either.
 
 ## Search
 

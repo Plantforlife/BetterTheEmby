@@ -31,6 +31,11 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         folderTabsDesc: 'Music libraries whose tabs are their folders; see the README for the format. Empty: none.',
         shortVersionNames: 'Short version names',
         shortVersionNamesDesc: 'A detail page\'s version picker shows what comes after the first " - " of each name, leaving off the title it starts with.',
+        playback: 'Playback',
+        externalPlayer: 'External player on Android',
+        externalPlayerDesc: 'In Android browsers and the web client added to the home screen, videos go to the player below (the file itself, not transcoded, from where Emby would have started). Music, Live TV and casting stay as they are.',
+        externalPlayerPackage: 'Package of the external player',
+        externalPlayerPackageDesc: 'REX Player is xyz.mpv.rex, mpv is is.xyz.mpv. Empty: Android asks which app to use every time.',
         search: 'Search',
         smartSearch: 'Title search',
         smartSearchDesc: 'Shows, films, albums and album artists; albums also match their album artist. Episodes and songs match only their own name.',
@@ -108,6 +113,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                     box.checked = !!config[box.getAttribute('data-key')];
                 });
                 view.querySelector('#folderTabs').value = config.FolderTabs || '';
+                view.querySelector('#externalPlayerPackage').value = config.ExternalPlayerPackage == null ? 'xyz.mpv.rex' : config.ExternalPlayerPackage;
                 view.querySelector('#netEaseSpacing').value = config.NetEaseSpacingMs || 1500;
                 view.querySelector('#netEaseCookie').value = config.NetEaseCookie || '';
                 loading.hide();
@@ -128,6 +134,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                     config[box.getAttribute('data-key')] = box.checked;
                 });
                 config.FolderTabs = folderTabs.trim();
+                config.ExternalPlayerPackage = form.querySelector('#externalPlayerPackage').value.trim();
                 config.NetEaseSpacingMs = parseInt(form.querySelector('#netEaseSpacing').value, 10) || 1500;
                 config.NetEaseCookie = form.querySelector('#netEaseCookie').value.trim();
                 ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {

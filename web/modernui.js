@@ -15,7 +15,8 @@
     // the plugin's settings (its settings page); everything is on when they are missing
     var SETTINGS = Object.assign({
         modernUI: true, phoneLayout: true, liquidGlass: false, simplifyTabs: true, seriesTab: true, artistFeed: true, folderTabs: '',
-        smartSearch: true, pinyinSearch: true, pinyinIndex: true, shortVersionNames: true
+        smartSearch: true, pinyinSearch: true, pinyinIndex: true, shortVersionNames: true,
+        externalPlayer: false, externalPlayerPackage: 'xyz.mpv.rex'
     }, window.BetterTheEmbySettings || {});
     // text in Chinese when Emby's interface is Chinese, in English otherwise
     function L(zh, en) { return /^zh/i.test(document.documentElement.getAttribute('lang') || navigator.language || '') ? zh : en; }
@@ -187,11 +188,70 @@
         window.require(['playbackManager', 'events'], function (p, ev) {
             pm = p && p.default ? p.default : p;
             events = ev && ev.default ? ev.default : ev;
+            patchExternalPlayer(pm);
             events.on(pm, 'playerchange', bindPlayer);
             events.on(pm, 'playbackstart', bindPlayer);
             bindPlayer();
         }, function (e) { hooked = false; console.warn('[ModernUI] playback hook unavailable', e); });
     }
+    // ---------- Android: videos in an external player ----------
+
+    // With the setting on, a video that Emby is about to play in the browser on Android goes to the external player
+    // instead (REX Player by default): the play and resume buttons, episode and Continue Watching cards, the phone
+    // layout's own buttons and the context menu all end in playbackManager.play. Chrome hands an intent: link to the
+    // player: the file itself (static, no transcoding), the chosen version, the title, and where Emby would have
+    // started. Audio, photos, Live TV, remote files and casting stay with Emby. Not in Emby's own apps (NativeShell),
+    // whose web views don't follow intent: links.
+    var ANDROID = /Android/i.test(navigator.userAgent) && !window.NativeShell;
+    function patchExternalPlayer(manager) {
+        if (SETTINGS.externalPlayer !== true || !ANDROID || !manager || manager.__muiExternal) return;
+        manager.__muiExternal = true;
+        var play = manager.play;
+        manager.play = function (options) {
+            var self = this, args = arguments;
+            var player = typeof self.getCurrentPlayer === 'function' ? self.getCurrentPlayer() : null;
+            if (!options || (player && !player.isLocalPlayer)) return play.apply(self, args);
+            return externalTarget(options).then(function (target) {
+                if (!target || !openExternal(target, options)) return play.apply(self, args);
+            }, function () { return play.apply(self, args); });
+        };
+    }
+    function externalTarget(options) {
+        var at = options.startIndex || 0, items = options.items;
+        var item = items && items.length ? items[at] || items[0] : null;
+        var id = item ? (item.Type === 'Chapter' ? item.ItemId : item.Id) : options.ids && (options.ids[at] || options.ids[0]);
+        if (!id || (item && item.MediaType && item.MediaType !== 'Video' && item.Type !== 'Chapter')) return Promise.resolve(null);
+        var serverId = options.serverId || item && item.ServerId;
+        var client = (serverId && window.ConnectionManager && ConnectionManager.getApiClient(serverId)) || window.ApiClient;
+        return client.getItem(client.getCurrentUserId(), id).then(function (full) {
+            if (full.MediaType !== 'Video' || /^(TvChannel|Program)$/.test(full.Type)) return null;
+            var wanted = options.mediaSourceId || (item && item.Type === 'Chapter' && item.MediaSourceId);
+            var sources = (full.MediaSources || []).filter(function (s) { return s.Protocol === 'File'; });
+            var source = sources.find(function (s) { return s.Id === wanted; }) || sources[0];
+            return source ? { client: client, item: full, source: source } : null;
+        });
+    }
+    function openExternal(target, options) {
+        var item = target.item, source = target.source, client = target.client;
+        var container = String(source.Container || '').split(',')[0];
+        var url = client.getUrl('Videos/' + item.Id + '/stream' + (container ? '.' + container : ''), {
+            Static: true, MediaSourceId: source.Id, api_key: client.accessToken()
+        });
+        var m = /^(https?):\/\/(.+)$/i.exec(url);
+        if (!m) return false;
+        var title = item.Name || '';
+        if (item.Type === 'Episode' && item.SeriesName) {
+            var code = item.ParentIndexNumber != null && item.IndexNumber != null
+                ? ' S' + String(item.ParentIndexNumber).padStart(2, '0') + 'E' + String(item.IndexNumber).padStart(2, '0') : '';
+            title = item.SeriesName + code + (title ? ' ' + title : '');
+        }
+        var ms = Math.round((options.startPositionTicks || 0) / 10000);
+        var pkg = String(SETTINGS.externalPlayerPackage || '').trim();
+        location.href = 'intent://' + m[2] + '#Intent;scheme=' + m[1].toLowerCase() + ';action=android.intent.action.VIEW;type=video/*;' +
+            (pkg ? 'package=' + pkg + ';' : '') + 'S.title=' + encodeURIComponent(title) + (ms > 0 ? ';i.position=' + ms : '') + ';end';
+        return true;
+    }
+
     function playingAudio() { try { return !!(pm && pm.isPlayingAudio()); } catch (e) { return false; } }
 
     function showItem(item) {

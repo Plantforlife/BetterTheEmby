@@ -176,6 +176,8 @@ namespace BetterTheEmby
                 artistFeed = c.EnableArtistFeed,
                 folderTabs = c.FolderTabs ?? string.Empty,
                 shortVersionNames = c.EnableShortVersionNames,
+                externalPlayer = c.EnableExternalPlayer,
+                externalPlayerPackage = c.ExternalPlayerPackage ?? string.Empty,
                 smartSearch = c.EnableSmartSearch,
                 pinyinSearch = c.EnablePinyinSearch,
                 pinyinIndex = c.EnablePinyinIndex

@@ -63,6 +63,8 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 - Phone media pages slide in from the right and slide out to the right on Back, across libraries and item types. In series details, the artwork shrinks and fades from the top as you scroll, while the logo and playback controls move with the content at their original size.
 - Phone home banners reserve a fixed space for the title and logo. If a logo loads during a swipe, it fades in once the slide settles.
 
+- **External player on Android** (off by default): videos open in REX Player, mpv or another player installed on the phone, in the version you picked and from where Emby would have started, while the web client keeps its look. Add the web client to the home screen in Chrome to use it like an app.
+
 - Compact episode details keep the episode strip near the first screen. Tap a truncated description to read it in full. Safari uses its native track picker, while other browsers show an anchored menu.
 
 - Phone shows open to the episode strip with the first regular episode selected. Use the season menu to switch seasons or open specials in the same page. The blue outline slides to the newly selected episode. Shuffle and repeat appear with the music queue.
@@ -110,6 +112,7 @@ Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/
 |---|---|
 | Look | Modern UI · Album colours and lyrics · Phone layout · Web client cache |
 | Libraries | Simpler tabs · Series tab · Artists tab · Folder tabs (JSON) · Short version names |
+| Playback | External player on Android (off by default) · Package of the external player |
 | Search | Title search · Pinyin search · Pinyin A–Z index |
 | NetEase | Pause between lookups · Rotate client address (off by default) · Cookie (optional) |
 

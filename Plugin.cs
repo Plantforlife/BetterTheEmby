@@ -52,6 +52,17 @@ namespace BetterTheEmby
         /// </summary>
         public bool EnableShortVersionNames { get; set; } = true;
 
+        // ----- playback -----
+
+        /// <summary>
+        /// On Android, videos play in an external player (<see cref="ExternalPlayerPackage"/>) instead of the web
+        /// client's own player: the web client hands the file to it with an intent: link.
+        /// </summary>
+        public bool EnableExternalPlayer { get; set; }
+
+        /// <summary>The Android package of that player (REX Player: xyz.mpv.rex). Empty: Android asks which app.</summary>
+        public string ExternalPlayerPackage { get; set; } = "xyz.mpv.rex";
+
         // ----- search -----
 
         /// <summary>Search titles and album artists; albums also match their album artist, episodes and songs their own name.</summary>
