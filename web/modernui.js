@@ -262,9 +262,11 @@
     // After the plugin is updated or its settings are saved, an open web client keeps running the old scripts: Emby
     // reconnects to the restarted server without reloading the page. When the page comes back to the foreground,
     // index.html is asked for again, and if it names other plugin files the page reloads, unless something plays.
+    // The stylesheet and Album Tint count too: an update that only changes styles names only a new modernui.css.
     function ownAssets(doc) {
-        return Array.prototype.map.call(doc.querySelectorAll('script[src*="bettertheemby.settings.js"],script[src*="modernui.js"]'),
-            function (s) { return s.getAttribute('src'); }).sort().join('|');
+        return Array.prototype.map.call(doc.querySelectorAll('script[src*="bettertheemby.settings.js"],script[src*="modernui.js"],' +
+            'script[src*="albumtint.js"],link[href*="modernui.css"]'),
+            function (s) { return s.getAttribute('src') || s.getAttribute('href'); }).sort().join('|');
     }
     var loadedAssets = ownAssets(document), assetsCheckedAt = 0;
     function checkAssets() {

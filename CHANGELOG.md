@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased (1.0.3.5 on the test server)
+## Unreleased (1.0.3.6 on the test server)
 
 - Android: videos can play in an external player, REX Player by default. New settings **External player on Android** (off by default) and **Package of the external player** (`xyz.mpv.rex`; empty lets Android ask). With it on, in an Android browser or the web client added to the home screen, every way of playing a video (play and resume buttons, episode and Continue Watching cards, the phone layout's buttons, the context menu) opens the file itself in that player, not transcoded, in the chosen version, with its title and from where Emby would have started. Music, Live TV, remote files and casting stay with Emby.
 - Android browsers showing the desktop site (Edge on Android, whose user agent then reads "X11; Linux x86_64") count as Android too, by a touch screen as the main pointer; they played videos in the browser.
 - An empty package means REX Player: browsers open a web link to a video without a named app in the browser itself, never in Android's app chooser.
 - An open web client reloads itself when it comes back to the foreground after the plugin was updated or its settings saved (unless something plays). It used to go on with the old scripts and settings until reloaded by hand.
-- Phones: the video player's play and skip buttons in the middle of the screen no longer jump down while the controls hide or come back (paused videos included).
+- Touch screens: the video player's play and skip buttons in the middle of the screen no longer jump down while the controls hide or come back (paused videos included).
+- The automatic reload also notices an update that only changes styles (a new modernui.css) or Album Tint.
 
 ## 1.0.2.1 — 2026-11-07
 
