@@ -1219,6 +1219,13 @@ html.mui .videoOsdBottom-video.videoOsdBottom-hidden {
     transform: translateY(18px);
 }
 
+/* On phones Emby pins the play and skip buttons to the middle of the screen (position: fixed inside this bar): any
+   transform here would make the bar their containing block, and they jumped down by half the bar's height whenever
+   the controls hid or came back. The bar only fades there. */
+html.mui .videoOsdBottom-video:has(.videoOsd-btnPause-autolayout).videoOsdBottom-hidden {
+    transform: none;
+}
+
 /* (the music player is Album Tint's: html.albumtint-osd) */
 html.mui:not(.albumtint-osd) .skinHeader.videoOsdHeader {
     background: linear-gradient(180deg, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, 0) 100%) !important;
