@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.0.3.6 on the test server)
+## Unreleased (1.0.3.8 on the test server)
 
 - Android: videos can play in an external player, REX Player by default. New settings **External player on Android** (off by default) and **Package of the external player** (`xyz.mpv.rex`; empty lets Android ask). With it on, in an Android browser or the web client added to the home screen, every way of playing a video (play and resume buttons, episode and Continue Watching cards, the phone layout's buttons, the context menu) opens the file itself in that player, not transcoded, in the chosen version, with its title and from where Emby would have started. Music, Live TV, remote files and casting stay with Emby.
 - Android browsers showing the desktop site (Edge on Android, whose user agent then reads "X11; Linux x86_64") count as Android too, by a touch screen as the main pointer; they played videos in the browser.
@@ -8,6 +8,7 @@
 - An open web client reloads itself when it comes back to the foreground after the plugin was updated or its settings saved (unless something plays). It used to go on with the old scripts and settings until reloaded by hand.
 - Touch screens: the video player's play and skip buttons in the middle of the screen no longer jump down while the controls hide or come back (paused videos included).
 - The automatic reload also notices an update that only changes styles (a new modernui.css) or Album Tint.
+- New setting **Open in button** (off by default): the detail page of a video, series or season gets a button listing the players this device has links for (PotPlayer on Windows; IINA on a Mac; Infuse on Apple devices; REX Player, mpv and MX Player on Android; VLC, nPlayer, Stellar Player, DanDanPlay and others), plus copying the stream URL. It opens the file itself in the picked version with the picked external subtitle and the resume position. The player list is adapted from embyLaunchPotplayer (MIT, bpking1 and chen3861229).
 
 ## 1.0.2.1 — 2026-11-07
 

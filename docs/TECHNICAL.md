@@ -29,6 +29,7 @@ Dashboard → Plugins → BetterTheEmby → Settings. The server writes the web-
 | `EnableShortVersionNames` | on | A detail page's version picker shows what follows the first " - " of each name (see [Short version names](#short-version-names)). |
 | `EnableExternalPlayer` | off | On Android, videos play in an external player (see [External player on Android](#external-player-on-android)). |
 | `ExternalPlayerPackage` | `xyz.mpv.rex` | That player's Android package (REX Player); empty is REX Player too. |
+| `EnableExternalPlayerMenu` | off | The detail page's **Open in** button (see [Open in another player](#open-in-another-player)). |
 | `EnableSmartSearch` | on | Title search (see [Search](#search)). |
 | `EnablePinyinSearch` | on | Pinyin and pinyin initials in search. |
 | `EnablePinyinIndex` | on | The A–Z index beside library grids shows pinyin initials. |
@@ -240,6 +241,24 @@ With `EnableExternalPlayer`, `patchExternalPlayer()` in `modernui.js` wraps `pla
 - Chrome follows an intent: link only within a few seconds of a tap; the item lookup takes well under that. The link always names a package (`xyz.mpv.rex` when the setting is empty): Chromium opens an http(s) intent: link without one in the browser itself and never shows Android's app chooser, because players accept any http address and Chromium only counts apps registered for particular hosts or paths. With a package that isn't installed, Chrome opens its Play Store page.
 - An open web client keeps running the scripts it loaded: after a server restart Emby reconnects without reloading the page. `checkAssets()` asks for `index.html` again whenever the page comes back to the foreground (at most once a minute) and reloads the page when it names another `modernui.js`, `modernui.css`, `albumtint.js` or settings file (a plugin update or saved settings), unless something is playing.
 - The external player doesn't report progress back, so Emby's resume position and played state aren't updated by it. Audio and subtitle choices on the page aren't passed on (the intent can't carry mpv's track options); the player picks the file's default tracks and lists the others. Subtitles in separate files aren't passed on either.
+
+## Open in another player
+
+With `EnableExternalPlayerMenu`, the detail page of a movie, episode, video, series or season gets a round **Open in** button beside Played and Favorite (`externalDetailButton()`; on phones, a control beside Watched and Favorite in the phone layout's panel). It opens Emby's action sheet with the players this system has links for, the last one used first, and **Copy stream URL**. The player table is adapted from [embyLaunchPotplayer](https://github.com/bpking1/embyExternalUrl) (MIT, bpking1 and chen3861229).
+
+| System | Players |
+|---|---|
+| Android | the player in `ExternalPlayerPackage` (REX Player), mpv, VLC, MX Player, MX Player Pro, nPlayer, Stellar Player, DanDanPlay |
+| Windows | PotPlayer, VLC, mpv, Stellar Player, DanDanPlay |
+| macOS | IINA, Infuse, VLC, mpv, nPlayer, Fileball, Stellar Player, OmniPlayer, FigPlayer |
+| iOS, iPadOS | Infuse, VLC, nPlayer, SenPlayer, Fileball |
+| Linux | VLC, mpv |
+
+- Every link carries the same file the Android hand-off uses (`Videos/{id}/stream.{container}?Static=true&MediaSourceId=…&api_key=…`) in the version picked on the page. A series opens its next episode (`Shows/NextUp`), a season its first.
+- Where the player takes one (Infuse, VLC, PotPlayer, mpv), an external subtitle file goes along: the one picked on the page, else the first Chinese one, else the first one (`Videos/{id}/{mediaSourceId}/Subtitles/{index}/Stream.{srt|ass|vtt}`). Picking **Off** sends none; an embedded track is in the file anyway.
+- PotPlayer's command line (stream, subtitle, `/seek`, `/title`) goes to the clipboard and `potplayer:///current/clipboard` starts it, as newer Chrome versions break the long link; without clipboard access the link carries it. Android players get an intent: link with `S.title` and `i.position`.
+- Desktop VLC and mpv have no link handler of their own: they need [vlc-protocol](https://github.com/northsea4/vlc-protocol) and [mpv-handler](https://github.com/akiirui/mpv-handler).
+- Like the Android hand-off, these players don't report progress back to Emby.
 
 ## Search
 

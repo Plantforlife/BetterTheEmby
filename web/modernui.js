@@ -241,9 +241,10 @@
         // Chromium opens an http(s) intent: link without a package in the browser itself, never in Android's app
         // chooser (players take any http address, which it doesn't count as an app for the link), so a package is
         // always named: REX Player when none is set.
-        location.href = androidIntent(media, String(SETTINGS.externalPlayerPackage || '').trim() || 'xyz.mpv.rex');
+        location.href = androidIntent(media, ownPackage());
         return true;
     }
+    function ownPackage() { return String(SETTINGS.externalPlayerPackage || '').trim() || 'xyz.mpv.rex'; }
     // What a player needs: the file itself (static, no transcoding) in the chosen version, an external subtitle file
     // (the one picked on the page, else the first Chinese one, else the first one), a title and where to start.
     function externalMedia(target, options) {
@@ -294,7 +295,9 @@
         return h + ':' + String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     }
     var PLAYERS = [
-        { id: 'rex', name: 'REX Player', on: ANDROID, link: function (x) { return androidIntent(x, 'xyz.mpv.rex'); } },
+        // the player named in the settings (REX Player unless another package is set there)
+        { id: 'rex', name: /^xyz\.(mpv\.rex|re\.player\.ex)$/.test(ownPackage()) ? 'REX Player' : ownPackage(), on: ANDROID,
+            link: function (x) { return androidIntent(x, ownPackage()); } },
         { id: 'mpv-android', name: 'mpv', on: ANDROID, link: function (x) { return androidIntent(x, 'is.xyz.mpv'); } },
         { id: 'potplayer', name: 'PotPlayer', on: OS_WIN, link: potplayer },
         { id: 'iina', name: 'IINA', on: OS_MAC, link: function (x) { return 'iina://weblink?url=' + encodeURIComponent(x.url) + '&new_window=1'; } },

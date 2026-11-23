@@ -64,6 +64,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 - Phone home banners reserve a fixed space for the title and logo. If a logo loads during a swipe, it fades in once the slide settles.
 
 - **External player on Android** (off by default): videos open in REX Player, mpv or another player installed on the phone, in the version you picked and from where Emby would have started, while the web client keeps its look. Add the web client to the home screen in Chrome to use it like an app.
+- **Open in** (off by default): a detail page button that opens the video in PotPlayer, IINA, Infuse, VLC, mpv, MX Player, nPlayer or another player on this device, with the picked version and subtitles. The player list comes from [embyLaunchPotplayer](https://github.com/bpking1/embyExternalUrl) (MIT).
 
 - Compact episode details keep the episode strip near the first screen. Tap a truncated description to read it in full. Safari uses its native track picker, while other browsers show an anchored menu.
 
@@ -112,7 +113,7 @@ Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/
 |---|---|
 | Look | Modern UI · Album colours and lyrics · Phone layout · Web client cache |
 | Libraries | Simpler tabs · Series tab · Artists tab · Folder tabs (JSON) · Short version names |
-| Playback | External player on Android (off by default) · Package of the external player |
+| Playback | External player on Android (off by default) · Package of the external player · Open in button (off by default) |
 | Search | Title search · Pinyin search · Pinyin A–Z index |
 | NetEase | Pause between lookups · Rotate client address (off by default) · Cookie (optional) |
 
