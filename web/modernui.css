@@ -4219,9 +4219,30 @@ html.mui .nowPlayingBar.mui-bar .nowPlayingBarPositionContainer .emby-slider-bac
     }
 
     /* the art behind the page is a quiet wash on phones, which have no banner it would come from */
-    html.mui.mui-phonelayout #mui-bg > div:not(.mui-lib) {
-        filter: blur(48px) saturate(1.1) brightness(calc(var(--mui-bgb, .4) * .7));
+    html.mui.mui-phonelayout #mui-bg > div {
+        filter: blur(40px) saturate(1.05) brightness(calc(var(--mui-bgb, .45) * .6));
     }
+
+    /* one page edge: 16px on both sides, as the header's buttons and the details' panels (Emby's 3.4% came out at
+       12.75px on a 375px screen) */
+    html.mui.mui-phonelayout .padded-left { padding-inline-start: 16px; }
+    html.mui.mui-phonelayout .padded-left-page { padding-inline-start: calc(16px + env(safe-area-inset-left, 0px)); }
+    html.mui.mui-phonelayout .padded-right { padding-inline-end: 16px; }
+    html.mui.mui-phonelayout .padded-right-page { padding-inline-end: calc(16px + env(safe-area-inset-right, 0px)); }
+
+    /* Rows: a heading sits 12px over its cards and 32px under the row before (the desktop's room for the cards'
+       hover lift added up to more than 60px between rows) */
+    html.mui.mui-phonelayout .sections.scrollSlider { row-gap: 32px; }
+    html.mui.mui-phonelayout .verticalSection .emby-scroller.scrollX.padded-top-focusscale {
+        padding-top: 12px !important;
+        margin-top: 0 !important;
+        padding-bottom: 0 !important;
+        margin-bottom: 0 !important;
+    }
+    html.mui.mui-phonelayout .verticalSection .emby-scroller.scrollX .cardBox { margin-bottom: 4px; }
+
+    /* grids: 16px from one row's titles to the next row's posters */
+    html.mui.mui-phonelayout .vertical-wrap > .card .cardBox { margin-bottom: 16px; }
     html.mui.mui-phonelayout.theme-dark .searchfields-txtSearch:focus {
         box-shadow: var(--mui-lg-edge), 0 0 0 1.5px rgba(255, 255, 255, .32);
     }
