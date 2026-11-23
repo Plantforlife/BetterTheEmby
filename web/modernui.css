@@ -4239,10 +4239,10 @@ html.mui .nowPlayingBar.mui-bar .nowPlayingBarPositionContainer .emby-slider-bac
         padding-bottom: 0 !important;
         margin-bottom: 0 !important;
     }
-    html.mui.mui-phonelayout .verticalSection .emby-scroller.scrollX .cardBox { margin-bottom: 4px; }
+    html.mui.mui-phonelayout .verticalSection .emby-scroller.scrollX .cardBox { margin-bottom: 4px !important; }
 
-    /* grids: 16px from one row's titles to the next row's posters */
-    html.mui.mui-phonelayout .vertical-wrap > .card .cardBox { margin-bottom: 16px; }
+    /* grids: 16px from one row's titles to the next row's posters (Emby's .cardBox-bottompadded is !important) */
+    html.mui.mui-phonelayout .vertical-wrap > .card .cardBox { margin-bottom: 16px !important; }
     html.mui.mui-phonelayout.theme-dark .searchfields-txtSearch:focus {
         box-shadow: var(--mui-lg-edge), 0 0 0 1.5px rgba(255, 255, 255, .32);
     }
