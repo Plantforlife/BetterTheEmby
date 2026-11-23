@@ -36,6 +36,8 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         externalPlayerDesc: 'In Android browsers and the web client added to the home screen, videos go to the player below (the file itself, not transcoded, from where Emby would have started). Music, Live TV and casting stay as they are.',
         externalPlayerPackage: 'Package of the external player',
         externalPlayerPackageDesc: 'REX Player is xyz.mpv.rex, mpv is is.xyz.mpv, VLC is org.videolan.vlc, MX Player is com.mxtech.videoplayer.ad. Empty: REX Player (browsers do not offer the Android app chooser for a web link, so one has to be named).',
+        externalPlayerMenu: 'Open in button',
+        externalPlayerMenuDesc: 'The detail page gets a button that lists the players this device can open: PotPlayer on Windows, IINA on a Mac, Infuse on Apple devices, REX, mpv and MX Player on Android, plus VLC, nPlayer and others, and copying the stream URL. VLC and mpv on a computer need a link handler installed first (vlc-protocol, mpv-handler).',
         search: 'Search',
         smartSearch: 'Title search',
         smartSearchDesc: 'Shows, films, albums and album artists; albums also match their album artist. Episodes and songs match only their own name.',

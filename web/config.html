@@ -69,6 +69,11 @@
                     <div class="fieldDescription" data-i18n="externalPlayerPackageDesc">REX Player 是 xyz.mpv.rex，mpv 是 is.xyz.mpv，VLC 是 org.videolan.vlc，MX Player 是 com.mxtech.videoplayer.ad。留空即 REX Player（浏览器不会为网页链接弹出应用选择框，所以必须指定一个）。</div>
                 </div>
 
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableExternalPlayerMenu" /><span data-i18n="externalPlayerMenu">「其他播放器」按钮</span></label>
+                    <div class="fieldDescription checkboxFieldDescription" data-i18n="externalPlayerMenuDesc">详情页多一个按钮，列出这台设备上能用的播放器：Windows 的 PotPlayer，Mac 的 IINA，苹果设备的 Infuse，安卓的 REX、mpv、MX Player，以及 VLC、nPlayer 等，还能复制串流地址。电脑上的 VLC 和 mpv 需要先装链接处理程序（vlc-protocol、mpv-handler）。</div>
+                </div>
+
                 <h2 class="sectionTitle" data-i18n="search">搜索</h2>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" data-key="EnableSmartSearch" /><span data-i18n="smartSearch">按标题搜索</span></label>

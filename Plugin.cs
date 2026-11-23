@@ -63,6 +63,12 @@ namespace BetterTheEmby
         /// <summary>The Android package of that player (REX Player: xyz.mpv.rex). Empty: REX Player.</summary>
         public string ExternalPlayerPackage { get; set; } = "xyz.mpv.rex";
 
+        /// <summary>
+        /// The detail page gets an "Open in" button: a menu of the players this system has links for (PotPlayer, IINA,
+        /// Infuse, VLC, mpv, MX Player, nPlayer and others) plus copying the stream URL.
+        /// </summary>
+        public bool EnableExternalPlayerMenu { get; set; }
+
         // ----- search -----
 
         /// <summary>Search titles and album artists; albums also match their album artist, episodes and songs their own name.</summary>

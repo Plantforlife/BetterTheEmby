@@ -16,7 +16,7 @@
     var SETTINGS = Object.assign({
         modernUI: true, phoneLayout: true, liquidGlass: false, simplifyTabs: true, seriesTab: true, artistFeed: true, folderTabs: '',
         smartSearch: true, pinyinSearch: true, pinyinIndex: true, shortVersionNames: true,
-        externalPlayer: false, externalPlayerPackage: 'xyz.mpv.rex'
+        externalPlayer: false, externalPlayerPackage: 'xyz.mpv.rex', externalPlayerMenu: false
     }, window.BetterTheEmbySettings || {});
     // text in Chinese when Emby's interface is Chinese, in English otherwise
     function L(zh, en) { return /^zh/i.test(document.documentElement.getAttribute('lang') || navigator.language || '') ? zh : en; }
@@ -236,27 +236,195 @@
         });
     }
     function openExternal(target, options) {
-        var item = target.item, source = target.source, client = target.client;
+        var media = externalMedia(target, options);
+        if (!/^https?:/i.test(media.url)) return false;
+        // Chromium opens an http(s) intent: link without a package in the browser itself, never in Android's app
+        // chooser (players take any http address, which it doesn't count as an app for the link), so a package is
+        // always named: REX Player when none is set.
+        location.href = androidIntent(media, String(SETTINGS.externalPlayerPackage || '').trim() || 'xyz.mpv.rex');
+        return true;
+    }
+    // What a player needs: the file itself (static, no transcoding) in the chosen version, an external subtitle file
+    // (the one picked on the page, else the first Chinese one, else the first one), a title and where to start.
+    function externalMedia(target, options) {
+        var item = target.item, source = target.source, client = target.client, token = client.accessToken();
         var container = String(source.Container || '').split(',')[0];
         var url = client.getUrl('Videos/' + item.Id + '/stream' + (container ? '.' + container : ''), {
-            Static: true, MediaSourceId: source.Id, api_key: client.accessToken()
+            Static: true, MediaSourceId: source.Id, api_key: token
         });
-        var m = /^(https?):\/\/(.+)$/i.exec(url);
-        if (!m) return false;
         var title = item.Name || '';
         if (item.Type === 'Episode' && item.SeriesName) {
             var code = item.ParentIndexNumber != null && item.IndexNumber != null
                 ? ' S' + String(item.ParentIndexNumber).padStart(2, '0') + 'E' + String(item.IndexNumber).padStart(2, '0') : '';
             title = item.SeriesName + code + (title ? ' ' + title : '');
         }
-        var ms = Math.round((options.startPositionTicks || 0) / 10000);
-        // Chromium opens an http(s) intent: link without a package in the browser itself, never in Android's app
-        // chooser (players take any http address, which it doesn't count as an app for the link), so a package is
-        // always named: REX Player when none is set.
-        var pkg = String(SETTINGS.externalPlayerPackage || '').trim() || 'xyz.mpv.rex';
-        location.href = 'intent://' + m[2] + '#Intent;scheme=' + m[1].toLowerCase() + ';action=android.intent.action.VIEW;type=video/*;' +
-            'package=' + pkg + ';S.title=' + encodeURIComponent(title) + (ms > 0 ? ';i.position=' + ms : '') + ';end';
-        return true;
+        var external = (source.MediaStreams || []).filter(function (s) { return s.Type === 'Subtitle' && s.IsExternal; });
+        var picked = options.subtitleStreamIndex != null && options.subtitleStreamIndex !== '' ? Number(options.subtitleStreamIndex) : null;
+        var sub = picked != null ? external.find(function (s) { return s.Index === picked; }) : null;
+        if (!sub && (picked == null || picked < 0 || !external.length)) {
+            sub = picked === -1 ? null : external.find(function (s) { return /^(chi|zho|zh)/i.test(s.Language || ''); }) || external[0];
+        }
+        var format = sub ? ({ subrip: 'srt', webvtt: 'vtt', ssa: 'ass' })[String(sub.Codec || '').toLowerCase()] || sub.Codec || 'srt' : '';
+        return {
+            url: url, title: title, ms: Math.round((options.startPositionTicks || 0) / 10000),
+            sub: sub ? client.getUrl('Videos/' + item.Id + '/' + source.Id + '/Subtitles/' + sub.Index + '/Stream.' + format, { api_key: token }) : ''
+        };
+    }
+    function androidIntent(media, pkg, extras) {
+        var m = /^(https?):\/\/(.+)$/i.exec(media.url);
+        return 'intent://' + m[2] + '#Intent;scheme=' + m[1].toLowerCase() + ';action=android.intent.action.VIEW;type=video/*;' +
+            'package=' + pkg + ';S.title=' + encodeURIComponent(media.title) + (media.ms > 0 ? ';i.position=' + media.ms : '') +
+            (extras || '') + ';end';
+    }
+
+    // ---------- "Open in": the detail page's menu of players installed on this device ----------
+
+    // Adapted from embyLaunchPotplayer (MIT, bpking1 and chen3861229, github.com/bpking1/embyExternalUrl): which
+    // players exist on which system and the links that open them. Each opens the same file the Android hand-off
+    // does. Desktop VLC and mpv need a link handler installed first (vlc-protocol, mpv-handler).
+    var UA = navigator.userAgent;
+    var OS_IOS = /iPad|iPhone|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+    var OS_MAC = /Macintosh/.test(UA) && !OS_IOS, OS_WIN = /Windows/.test(UA);
+    var OS_APPLE = OS_IOS || OS_MAC, OS_DESKTOP = !ANDROID && !OS_IOS;
+    function b64url(s) {
+        return btoa(String.fromCharCode.apply(null, new TextEncoder().encode(s))).replace(/\//g, '_').replace(/\+/g, '-').replace(/=+$/, '');
+    }
+    function clock(ms) {
+        var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+        return h + ':' + String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+    var PLAYERS = [
+        { id: 'rex', name: 'REX Player', on: ANDROID, link: function (x) { return androidIntent(x, 'xyz.mpv.rex'); } },
+        { id: 'mpv-android', name: 'mpv', on: ANDROID, link: function (x) { return androidIntent(x, 'is.xyz.mpv'); } },
+        { id: 'potplayer', name: 'PotPlayer', on: OS_WIN, link: potplayer },
+        { id: 'iina', name: 'IINA', on: OS_MAC, link: function (x) { return 'iina://weblink?url=' + encodeURIComponent(x.url) + '&new_window=1'; } },
+        { id: 'infuse', name: 'Infuse', on: OS_APPLE, link: function (x) {
+            return 'infuse://x-callback-url/play?url=' + encodeURIComponent(x.url) + (x.sub ? '&sub=' + encodeURIComponent(x.sub) : '');
+        } },
+        { id: 'vlc', name: 'VLC', on: true, link: function (x) {
+            if (ANDROID) return androidIntent(x, 'org.videolan.vlc', x.sub ? ';S.subtitles_location=' + encodeURIComponent(x.sub) : '');
+            if (OS_IOS) return 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(x.url) + (x.sub ? '&sub=' + encodeURIComponent(x.sub) : '');
+            return 'vlc://' + x.url;
+        } },
+        { id: 'mpv', name: 'mpv', on: OS_DESKTOP, link: function (x) {
+            return 'mpv-handler://play/' + b64url(x.url) + '/' + (x.sub ? '?subfile=' + b64url(x.sub) : '');
+        } },
+        { id: 'mx', name: 'MX Player', on: ANDROID, link: function (x) { return androidIntent(x, 'com.mxtech.videoplayer.ad'); } },
+        { id: 'mxpro', name: 'MX Player Pro', on: ANDROID, link: function (x) { return androidIntent(x, 'com.mxtech.videoplayer.pro'); } },
+        { id: 'nplayer', name: 'nPlayer', on: ANDROID || OS_APPLE, link: function (x) {
+            return OS_MAC ? 'nplayer-mac://weblink?url=' + encodeURIComponent(x.url) + '&new_window=1' : 'nplayer-' + x.url;
+        } },
+        { id: 'senplayer', name: 'SenPlayer', on: OS_IOS, link: function (x) { return 'SenPlayer://x-callback-url/play?url=' + encodeURIComponent(x.url); } },
+        { id: 'fileball', name: 'Fileball', on: OS_APPLE, link: function (x) { return 'filebox://play?url=' + encodeURIComponent(x.url); } },
+        { id: 'stellar', name: L('恒星播放器', 'Stellar Player'), on: OS_WIN || OS_MAC || ANDROID, link: function (x) { return 'stellar://play/' + x.url; } },
+        { id: 'ddplay', name: L('弹弹play', 'DanDanPlay'), on: OS_WIN || ANDROID, link: function (x) {
+            var part = x.url + '|filePath=' + x.title;
+            return ANDROID ? 'intent:' + encodeURI(part) + '#Intent;package=com.xyoye.dandanplay;type=video/*;end' : 'ddplay:' + encodeURIComponent(part);
+        } },
+        { id: 'omniplayer', name: 'OmniPlayer', on: OS_MAC, link: function (x) { return 'omniplayer://weblink?url=' + encodeURIComponent(x.url); } },
+        { id: 'figplayer', name: 'FigPlayer', on: OS_MAC, link: function (x) { return 'figplayer://weblink?url=' + encodeURIComponent(x.url); } }
+    ];
+    // PotPlayer takes its whole command line from the clipboard (potplayer://…/clipboard); a long link with spaces
+    // doesn't survive newer Chrome versions. Without clipboard access the link carries it itself.
+    function potplayer(x) {
+        var args = (x.sub ? ' /sub=' + encodeURI(x.sub) : '') + ' /current' + (x.ms > 0 ? ' /seek=' + clock(x.ms) : '') + ' /title="' + x.title.replace(/"/g, "'") + '"';
+        var full = 'potplayer://' + encodeURI(x.url) + args;
+        return copyText(full).then(function (ok) { return ok ? 'potplayer:///current/clipboard' : full; });
+    }
+    function copyText(text) {
+        function legacy() {
+            var area = el('textarea');
+            area.value = text;
+            area.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+            document.body.appendChild(area);
+            area.select();
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { }
+            area.remove();
+            return ok;
+        }
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text).then(function () { return true; }, legacy);
+        }
+        return Promise.resolve(legacy());
+    }
+    function showToast(text) {
+        Emby.importModule('./modules/toast/toast.js').then(function (t) { (t.default || t)(text); }).catch(function () { });
+    }
+    var LAST_PLAYER = 'mui-external-player';
+    function externalPlayers() {
+        var last = '';
+        try { last = localStorage.getItem(LAST_PLAYER) || ''; } catch (e) { }
+        var list = PLAYERS.filter(function (p) { return p.on; });
+        list.sort(function (a, b) { return (b.id === last) - (a.id === last); });
+        return list;
+    }
+    // get() returns what is to be played: { item, mediaSourceId, subtitleStreamIndex }. A series plays its next
+    // episode, a season its first.
+    function openWithMenu(anchor, get) {
+        var players = externalPlayers();
+        Emby.importModule('./modules/actionsheet/actionsheet.js').then(function (mod) {
+            var items = players.map(function (p) { return { id: p.id, name: p.name, icon: 'open_in_new' }; });
+            items.push({ id: 'copy', name: L('复制串流地址', 'Copy stream URL'), icon: 'content_copy' });
+            return (mod.default || mod).show({ items: items, positionTo: anchor, positionY: 'bottom', title: L('用其他播放器打开', 'Open in') });
+        }).then(function (id) {
+            if (!id) return;
+            return Promise.resolve(get()).then(externalSelection).then(function (found) {
+                if (!found) { showToast(L('这个条目没有可以直接播放的文件', 'Nothing here can be played as a file')); return; }
+                var media = externalMedia(found.target, found.options);
+                if (id === 'copy') {
+                    return copyText(media.url).then(function (ok) { showToast(ok ? L('已复制串流地址', 'Stream URL copied') : L('无法复制', 'Could not copy')); });
+                }
+                var player = PLAYERS.find(function (p) { return p.id === id; });
+                try { localStorage.setItem(LAST_PLAYER, id); } catch (e) { }
+                return Promise.resolve(player.link(media)).then(function (link) { location.href = link; });
+            });
+        }).catch(function (e) { if (e) console.warn('[ModernUI] open in', e); });
+    }
+    function externalSelection(sel) {
+        if (!sel || !sel.item) return null;
+        var a = api(), uid = a.getCurrentUserId(), item = sel.item, pick;
+        if (item.Type === 'Series') {
+            pick = a.getNextUpEpisodes({ SeriesId: item.Id, UserId: uid, Limit: 1 }).then(function (r) {
+                return r.Items[0] || a.getItems(uid, { ParentId: item.Id, Recursive: true, IncludeItemTypes: 'Episode', Limit: 1 }).then(function (e) { return e.Items[0]; });
+            });
+        } else if (item.Type === 'Season') {
+            pick = a.getItems(uid, { ParentId: item.Id, IncludeItemTypes: 'Episode', Limit: 1 }).then(function (r) { return r.Items[0]; });
+        } else pick = Promise.resolve(item);
+        return pick.then(function (target) {
+            if (!target) return null;
+            var same = target.Id === item.Id;
+            return externalTarget({ items: [target], mediaSourceId: same ? sel.mediaSourceId : null }).then(function (t) {
+                if (!t) return null;
+                return { target: t, options: {
+                    startPositionTicks: t.item.UserData && t.item.UserData.PlaybackPositionTicks || 0,
+                    subtitleStreamIndex: same && t.source.Id === sel.mediaSourceId ? sel.subtitleStreamIndex : null
+                } };
+            });
+        });
+    }
+    // the desktop detail page: a round button beside Played and Favorite
+    function externalDetailButton(view, item) {
+        if (SETTINGS.externalPlayerMenu !== true || isPhone() || !/^(Movie|Episode|Video|MusicVideo|Trailer|Series|Season)$/.test(item.Type)) return;
+        var row = view.querySelector('.mainDetailButtons');
+        if (!row || row.querySelector('.mui-btnOpenWith')) return;
+        var b = el('button', 'mui-btnOpenWith fab detailButton detailButton-autotext emby-button emby-button-focusscale');
+        b.type = 'button';
+        b.title = L('用其他播放器打开', 'Open in another player');
+        b.setAttribute('aria-haspopup', 'dialog');
+        b.append(el('i', 'md-icon detailButton-autotext-icon fab-icon', 'open_in_new'),
+            el('div', 'detailButton-autotext-text secondaryText button-text', L('其他播放器', 'Open in')));
+        b.onclick = function () {
+            openWithMenu(b, function () {
+                var source = view.querySelector('.selectSource'), subs = view.querySelector('.selectSubtitles');
+                return getItem(item.Id).then(function (fresh) {
+                    return { item: fresh, mediaSourceId: source && source.value || null,
+                        subtitleStreamIndex: subs && !subs.closest('.hide') && subs.value !== '' ? subs.value : null };
+                });
+            });
+        };
+        var before = row.querySelector('.btnPlaystate');
+        if (before) before.before(b); else row.appendChild(b);
     }
 
     // After the plugin is updated or its settings are saved, an open web client keeps running the old scripts: Emby
@@ -1988,6 +2156,7 @@
             }, function (v) {
                 if (token !== itemToken) return;
                 decorateItemView(v, item, bd, logo);
+                externalDetailButton(v, item);
                 // Emby fills in parts of the page again a moment later (user data, versions); put the logo back
                 [800, 2000].forEach(function (ms) {
                     setTimeout(function () { if (token === itemToken && v.isConnected) decorateItemView(v, item, bd, logo); }, ms);
@@ -2035,6 +2204,17 @@
         var watched = button(L('已播放', 'Watched'), 'check_circle_outline');
         var favorite = button(L('收藏', 'Favorite'), 'favorite_border');
         actions.append(watched, favorite);
+        if (SETTINGS.externalPlayerMenu === true) {
+            var openWith = button(L('用其他播放器打开', 'Open in another player'), 'open_in_new');
+            openWith.setAttribute('aria-haspopup', 'dialog');
+            openWith.onclick = function () {
+                var item = selected;
+                openWithMenu(openWith, function () {
+                    return { item: item, mediaSourceId: selects[0].value || null, subtitleStreamIndex: selects[2].value !== '' ? selects[2].value : null };
+                });
+            };
+            actions.appendChild(openWith);
+        }
         var specs = [
             ['.selectSource', 'movie', L('版本', 'Version')],
             ['.selectAudio', 'headphones', L('音频', 'Audio')],

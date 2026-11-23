@@ -178,6 +178,7 @@ namespace BetterTheEmby
                 shortVersionNames = c.EnableShortVersionNames,
                 externalPlayer = c.EnableExternalPlayer,
                 externalPlayerPackage = c.ExternalPlayerPackage ?? string.Empty,
+                externalPlayerMenu = c.EnableExternalPlayerMenu,
                 smartSearch = c.EnableSmartSearch,
                 pinyinSearch = c.EnablePinyinSearch,
                 pinyinIndex = c.EnablePinyinIndex
