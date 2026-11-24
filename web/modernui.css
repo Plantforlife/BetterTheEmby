@@ -2326,12 +2326,13 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         display: none !important;
     }
 
+    /* Emby sizes the header for a row of tabs under its buttons (--header-height); home has only the buttons */
     html.mui.mui-phonelayout.mui-route-home .skinHeader:not(.videoOsdHeader) {
-        height: auto !important;
+        height: calc(max(1.2em, env(safe-area-inset-top, 0px)) + 46px) !important;
     }
 
     html.mui.mui-phonelayout.mui-route-home .page:not(.hide) .padded-top-page {
-        padding-top: calc(env(safe-area-inset-top, 0px) + 74px) !important;
+        padding-top: calc(max(17px, env(safe-area-inset-top, 0px)) + 56px) !important;
     }
 
     /* ---- tabs of a library (movies, shows, favorites...): a small segmented control ---- */
