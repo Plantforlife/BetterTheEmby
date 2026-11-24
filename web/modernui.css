@@ -3232,8 +3232,10 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         background-color: rgba(255, 255, 255, .1);
     }
 
+    /* (Emby keeps a logo title transparent until its image loads; this one has no image) */
     html.mui.mui-phonelayout.mui-route-item.mui-route-season .skinHeader:not(.videoOsdHeader) .pageTitleWithLogo:not(.pageTitleWithDefaultLogo) {
         visibility: visible !important;
+        opacity: 1 !important;
         width: auto !important;
         height: auto !important;
         background-image: none !important;
