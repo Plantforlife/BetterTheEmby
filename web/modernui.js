@@ -3081,10 +3081,54 @@
 
     // the route as classes on html, set as a page shows (the stylesheet's per-page rules can't wait for data)
     function phoneRoute(view, r, back) {
+        var lib = LIBRARY_PATHS.test(r.path) && !!r.params.parentId;
         root.classList.toggle('mui-route-item', r.path === 'item');
         root.classList.toggle('mui-route-home', r.path === 'home' || r.path === 'home.html');
+        root.classList.toggle('mui-route-lib', lib);
         syncTabBar(r);
+        syncHeaderMore(r.path === 'item' || lib);
         pushIn(view, r, back);
+    }
+
+    // The header's ⋯ (details and libraries): on details Emby's item menu; in a library its views (Emby's tab row
+    // is hidden there, as in Emby's iOS app) and its toolbar's actions (sort, filter, shuffle...)
+    var headerMore = null;
+    function syncHeaderMore(want) {
+        if (!want || (headerMore && headerMore.isConnected)) return;
+        var right = document.querySelector('.skinHeader:not(.videoOsdHeader) .headerRight');
+        if (!right) return;
+        headerMore = el('button', 'headerButton headerSectionItem paper-icon-button-light mui-header-more');
+        headerMore.type = 'button';
+        headerMore.setAttribute('aria-label', L('更多', 'More'));
+        headerMore.appendChild(icon('more_horiz'));
+        headerMore.onclick = function () {
+            var view = document.querySelector('.page.view:not(.hide)');
+            if (!view) return;
+            if (view.__muiPd) pdMore(view.__muiPd, headerMore);
+            else if (root.classList.contains('mui-route-lib')) libraryMenu(view, headerMore);
+            else { var own = view.querySelector('.btnMoreCommands'); if (own) own.click(); }
+        };
+        right.appendChild(headerMore);
+    }
+    var LIB_ACTIONS = [['btnShuffle', '随机播放', 'Shuffle'], ['btnSort', '排序', 'Sort'], ['btnFilter', '筛选', 'Filter'], ['btnViewSettings', '显示方式', 'View']];
+    function libraryMenu(view, anchor) {
+        var items = [], seen = {};
+        Array.prototype.forEach.call(document.querySelectorAll('.skinHeader .emby-tab-button'), function (b, i) {
+            var t = b.textContent.trim();
+            if (t && !seen[t]) { seen[t] = 1; items.push({ id: 't' + i, name: t, selected: b.classList.contains('emby-tab-button-active'), el: b }); }
+        });
+        var tab = view.querySelector(':scope > .tabContent.is-active') || view;
+        LIB_ACTIONS.forEach(function (x) {
+            var b = tab.querySelector('.itemsViewSettingsContainer .' + x[0] + ':not(.hide)');
+            if (b) items.push({ id: x[0], name: L(x[1], x[2]), el: b });
+        });
+        if (!items.length) return;
+        Emby.importModule('./modules/actionsheet/actionsheet.js').then(function (m) {
+            return (m.default || m).show({ items: items.map(function (x) { return { id: x.id, name: x.name, selected: x.selected }; }), positionTo: anchor });
+        }).then(function (id) {
+            var x = id && items.find(function (it) { return it.id === id; });
+            if (x) x.el.click();
+        }).catch(function () { });
     }
 
     // the tab bar: Home, Favorites, Search, Settings, on those pages only
@@ -3150,9 +3194,17 @@
         under.view.classList.add('mui-under');
         if (under.frame.scrollTop !== under.y) under.frame.scrollTop = under.y;
         view.classList.add('mui-pushing');
-        var slide = view.animate([{ transform: 'translate3d(100%,0,0)' }, { transform: 'none' }],
-            { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        // the page underneath drifts a little to the left and dims, as on iOS (transforms and opacity only)
+        var shade = el('div', 'mui-push-shade');
+        view.parentNode.insertBefore(shade, view);
+        var timing = { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' };
+        var slide = view.animate([{ transform: 'translate3d(100%,0,0)' }, { transform: 'none' }], timing);
+        var drift = under.view.animate([{ transform: 'none' }, { transform: 'translate3d(-25%,0,0)' }], timing);
+        shade.animate([{ opacity: 0 }, { opacity: 1 }], timing);
         function done() {
+            slide.cancel();
+            drift.cancel();
+            shade.remove();
             under.view.classList.remove('mui-under');
             view.classList.remove('mui-pushing');
         }
@@ -3229,8 +3281,11 @@
             st.openWith = pdButton('open_in_new', L('用其他播放器打开', 'Open in'));
             acts.appendChild(st.openWith);
         }
-        st.more = pdButton('more_horiz', L('更多', 'More'));
-        acts.appendChild(st.more);
+        st.version = pdButton('video_library', L('版本', 'Version'));
+        st.version.hidden = true;
+        st.audio = pdButton('headphones', L('音频', 'Audio'));
+        st.subs = pdButton('subtitles', L('字幕', 'Subtitles'));
+        acts.append(st.version, st.audio, st.subs);
         st.overview = el('p', 'mui-pd-overview');
         body.append(st.logo, st.title, st.line, st.facts, st.genres, st.play, acts, st.overview);
         st.eps = el('div', 'mui-pd-eps');
@@ -3250,9 +3305,14 @@
         st.watched.onclick = function () { pdToggle(st, 'Played'); };
         st.fav.onclick = function () { pdToggle(st, 'IsFavorite'); };
         if (st.openWith) st.openWith.onclick = function () {
-            openWithMenu(st.openWith, function () { return { item: st.sel || st.item, mediaSourceId: null, subtitleStreamIndex: null }; });
+            openWithMenu(st.openWith, function () {
+                var x = pdStreams(st);
+                return { item: x.item || st.sel || st.item, mediaSourceId: x.source && x.source.Id, subtitleStreamIndex: st.subIndex != null ? st.subIndex : null };
+            });
         };
-        st.more.onclick = function () { pdMore(st, st.more); };
+        st.version.onclick = function () { pdPick(st, 'version', st.version); };
+        st.audio.onclick = function () { pdPick(st, 'audio', st.audio); };
+        st.subs.onclick = function () { pdPick(st, 'subs', st.subs); };
         st.season.onclick = function () { pdSeasonMenu(st); };
         st.epMore.onclick = function () { if (st.seasonItem) showItem(st.seasonItem); };
         if (known) pdFill(view, known, true);
@@ -3283,13 +3343,20 @@
         if (item.Type === 'Series') pdSeries(st, item);
         else pdSelect(st, item);
     }
+    function pdFacts(box, it) {
+        box.textContent = '';
+        episodeFacts(it, true).forEach(function (f) {
+            box.appendChild(el('span', f.rating ? 'mui-pd-rating' : '', f.text));
+        });
+    }
     function pdSelect(st, it) {
+        if (!st.sel || st.sel.Id !== it.Id) st.sourceId = st.audioIndex = st.subIndex = null;
         st.sel = it;
         var episode = it.Type === 'Episode';
         st.line.hidden = !episode;
         st.line.textContent = episode ? [it.ParentIndexNumber != null ? L('第' + it.ParentIndexNumber + '季', 'S' + it.ParentIndexNumber) : '',
             it.IndexNumber != null ? L('第' + pad2(it.IndexNumber) + '集', 'E' + pad2(it.IndexNumber)) : '', it.Name || ''].filter(Boolean).join(' · ') : '';
-        st.facts.textContent = episodeFacts(it);
+        pdFacts(st.facts, it);
         pdState(st);
         Array.prototype.forEach.call(st.strip.children, function (c) { c.classList.toggle('mui-pd-picked', c.dataset.id === String(it.Id)); });
         // the full item for the facts (its picture's size) and its current resume point
@@ -3298,7 +3365,7 @@
             a.getItem(a.getCurrentUserId(), it.Id).then(function (full) {
                 if (!st.sel || st.sel.Id !== full.Id) return;
                 st.sel = full;
-                st.facts.textContent = episodeFacts(full);
+                pdFacts(st.facts, full);
                 pdState(st);
             }, function () { });
         }
@@ -3311,6 +3378,42 @@
         var fav = !!(st.item && st.item.UserData && st.item.UserData.IsFavorite);
         st.fav.classList.toggle('mui-pd-lit', fav);
         st.fav.firstChild.textContent = fav ? 'favorite' : 'favorite_border';
+        var x = pdStreams(st);
+        st.version.hidden = !(x.item && x.item.MediaSources && x.item.MediaSources.length > 1);
+    }
+    // what Play plays: the item (or selected episode) with its full data, the version picked and its streams
+    function pdStreams(st) {
+        var it = st.sel && st.sel.MediaSources ? st.sel : st.item && st.item.MediaSources && st.item.Type !== 'Series' ? st.item : null;
+        var sources = it && it.MediaSources || [];
+        var source = sources.find(function (s) { return s.Id === st.sourceId; }) || sources[0] || null;
+        return { item: it, source: source, streams: source && source.MediaStreams || [] };
+    }
+    function pdPick(st, kind, anchor) {
+        var x = pdStreams(st), items;
+        if (!x.source) return;
+        if (kind === 'version') {
+            items = (x.item.MediaSources || []).map(function (s) { return { id: s.Id, name: s.Name || s.Container || s.Id, selected: s.Id === x.source.Id }; });
+        } else if (kind === 'audio') {
+            var a = st.audioIndex != null ? st.audioIndex : x.source.DefaultAudioStreamIndex;
+            items = x.streams.filter(function (s) { return s.Type === 'Audio'; }).map(function (s) {
+                return { id: String(s.Index), name: s.DisplayTitle || s.Language || '#' + s.Index, selected: s.Index === a };
+            });
+        } else {
+            var sub = st.subIndex != null ? st.subIndex : x.source.DefaultSubtitleStreamIndex != null ? x.source.DefaultSubtitleStreamIndex : -1;
+            items = [{ id: '-1', name: L('关闭', 'Off'), selected: sub === -1 }].concat(x.streams.filter(function (s) { return s.Type === 'Subtitle'; }).map(function (s) {
+                return { id: String(s.Index), name: s.DisplayTitle || s.Language || '#' + s.Index, selected: s.Index === sub };
+            }));
+        }
+        if (!items.length) return;
+        Emby.importModule('./modules/actionsheet/actionsheet.js').then(function (m) {
+            return (m.default || m).show({ items: items, positionTo: anchor });
+        }).then(function (id) {
+            if (id == null) return;
+            if (kind === 'version') { st.sourceId = id; st.audioIndex = st.subIndex = null; }
+            else if (kind === 'audio') st.audioIndex = +id;
+            else st.subIndex = +id;
+            pdState(st);
+        }).catch(function () { });
     }
     function pdToggle(st, field) {
         var a = api(), it = field === 'Played' ? st.sel || st.item : st.item;
@@ -3327,7 +3430,11 @@
     function pdPlay(st) {
         var it = st.sel || st.item;
         if (!it || !pm || it.Type === 'Series') return;
-        pm.play({ items: [it], startPositionTicks: it.UserData && it.UserData.PlaybackPositionTicks || 0 });
+        var x = pdStreams(st), opts = { items: [it], startPositionTicks: it.UserData && it.UserData.PlaybackPositionTicks || 0 };
+        if (x.source && st.sourceId) opts.mediaSourceId = x.source.Id;
+        if (st.audioIndex != null) opts.audioStreamIndex = st.audioIndex;
+        if (st.subIndex != null) opts.subtitleStreamIndex = st.subIndex;
+        pm.play(opts);
     }
     function pdMore(st, anchor) {
         var a = api(), it = st.sel || st.item;
@@ -3421,18 +3528,19 @@
     }
 
     function pad2(n) { return (n < 10 ? '0' : '') + n; }
-    function episodeFacts(ep) {
-        var parts = [];
+    function episodeFacts(ep, asParts) {
+        var parts = [], rating = '';
         if (ep.RunTimeTicks) {
             var mins = Math.round(ep.RunTimeTicks / 6e8);
             parts.push(mins >= 60 && ep.Type !== 'Episode' ? L(Math.floor(mins / 60) + '小时' + (mins % 60) + '分钟', Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min') : L(mins + '分钟', mins + ' min'));
         }
         var d = ep.PremiereDate ? new Date(ep.PremiereDate) : null;
         if (d && !isNaN(d)) parts.push(L(d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日', d.toLocaleDateString()));
-        if (ep.OfficialRating) parts.push(ep.OfficialRating);
+        if (ep.OfficialRating) parts.push(rating = ep.OfficialRating);
         var streams = ep.MediaStreams || (ep.MediaSources && ep.MediaSources[0] && ep.MediaSources[0].MediaStreams) || [];
         var v = streams.find(function (s) { return s.Type === 'Video'; });
         if (v && v.Height) parts.push((v.Width >= 3200 || v.Height >= 2000 ? '4K' : v.Height >= 1000 || v.Width >= 1800 ? '1080p' : v.Height >= 700 ? '720p' : v.Height + 'p') + ' ' + (v.VideoRange || 'SDR'));
+        if (asParts) return parts.map(function (t) { return { text: t, rating: t === rating }; });
         return parts.join('   ');
     }
 
