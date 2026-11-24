@@ -3214,6 +3214,35 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         text-align: start !important;
     }
 
+    /* ---- a season (modernui.js marks it): its episodes as a list under a solid header with its name ---- */
+    html.mui.mui-phonelayout .itemView.mui-season :is(.itemBackdropContainer, .detailMainContainerParent > :not(.trackListSection)) {
+        display: none !important;
+    }
+
+    html.mui.mui-phonelayout .itemView.mui-season .itemMainScrollSlider {
+        padding-top: calc(max(17px, env(safe-area-inset-top, 0px)) + 56px) !important;
+    }
+
+    html.mui.mui-phonelayout.theme-dark.mui-route-item.mui-route-season .skinHeader:not(.videoOsdHeader) {
+        background-color: rgba(10, 10, 12, .84) !important;
+    }
+
+    html.mui.mui-phonelayout.theme-dark.mui-route-item.mui-route-season .skinHeader:not(.videoOsdHeader) .headerLeft .headerButton,
+    html.mui.mui-phonelayout.theme-dark.mui-route-item.mui-route-season .skinHeader:not(.videoOsdHeader) .headerRight {
+        background-color: rgba(255, 255, 255, .1);
+    }
+
+    html.mui.mui-phonelayout.mui-route-item.mui-route-season .skinHeader:not(.videoOsdHeader) .pageTitleWithLogo:not(.pageTitleWithDefaultLogo) {
+        visibility: visible !important;
+        width: auto !important;
+        height: auto !important;
+        background-image: none !important;
+    }
+
+    html.mui.mui-phonelayout.mui-route-item.mui-route-season .skinHeader:not(.videoOsdHeader) .pageTitleWithLogo:not(.pageTitleWithDefaultLogo)::after {
+        content: var(--mui-title, "");
+    }
+
     /* ---- the slide in from the right (modernui.js): the page it was opened from stays underneath until it ends ---- */
     html.mui.mui-phonelayout .page.view.mui-under {
         display: flex !important;

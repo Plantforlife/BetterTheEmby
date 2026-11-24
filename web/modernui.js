@@ -3229,6 +3229,7 @@
         phoneTap = null;
         var ctl = view.controller && view.controller.currentItem;
         var known = ctl && String(ctl.Id) === id ? ctl : tap;
+        pdSeasonPage(view, known);
         if (known && known.Type && !PD_TYPES[known.Type]) { pdUnmount(view); return; }
         pdMount(view, id, known);
     }
@@ -3314,7 +3315,11 @@
         st.audio.onclick = function () { pdPick(st, 'audio', st.audio); };
         st.subs.onclick = function () { pdPick(st, 'subs', st.subs); };
         st.season.onclick = function () { pdSeasonMenu(st); };
-        st.epMore.onclick = function () { if (st.seasonItem) showItem(st.seasonItem); };
+        st.epMore.onclick = function () {
+            if (!st.seasonItem) return;
+            phoneTap = { id: String(st.seasonItem.Id), item: st.seasonItem, at: Date.now() };
+            showItem(st.seasonItem);
+        };
         if (known) pdFill(view, known, true);
         return st;
     }
@@ -3408,7 +3413,8 @@
         }
         if (!items.length) return;
         Emby.importModule('./modules/actionsheet/actionsheet.js').then(function (m) {
-            return (m.default || m).show({ items: items, positionTo: anchor });
+            // a version's facts as its second line (Emby's sheet shows only the fields it is given)
+            return (m.default || m).show({ items: items, positionTo: anchor, fields: kind === 'version' ? ['Name', 'ShortOverview'] : null });
         }).then(function (id) {
             if (id == null) return;
             if (kind === 'version') { st.sourceId = id; st.audioIndex = st.subIndex = null; }
@@ -3522,7 +3528,15 @@
             if (s) pdSeason(st, s, null);
         }).catch(function () { });
     }
+    // a season: its episodes as a plain list under a header with its name (Emby's top part makes way)
+    function pdSeasonPage(view, item) {
+        var season = !!item && item.Type === 'Season';
+        view.classList.toggle('mui-season', season);
+        root.classList.toggle('mui-route-season', season);
+        if (season) root.style.setProperty('--mui-title', JSON.stringify(item.Name || ''));
+    }
     function phoneDetail(view, item) {
+        pdSeasonPage(view, item);
         if (PD_TYPES[item.Type]) {
             if (!view.__muiPd) pdMount(view, String(item.Id), item);
             pdFill(view, item);
