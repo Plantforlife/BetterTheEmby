@@ -2317,13 +2317,17 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     }
 
     /* Emby puts the item's logo into the header on details: the big one on the page says the same */
-    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .pageTitleWithLogo {
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .pageTitleWithLogo:not(.pageTitleWithDefaultLogo) {
         visibility: hidden !important;
     }
 
     /* the home page's Home / Favorites tabs are the tab bar's */
-    html.mui.mui-phonelayout.mui-route-home .skinHeader .tabs-viewmenubar-backgroundcontainer {
+    html.mui.mui-phonelayout.mui-route-home .skinHeader .headerMiddle {
         display: none !important;
+    }
+
+    html.mui.mui-phonelayout.mui-route-home .page:not(.hide) .padded-top-page {
+        padding-top: calc(env(safe-area-inset-top, 0px) + 64px) !important;
     }
 
     /* ---- tabs of a library (movies, shows, favorites...): a small segmented control ---- */
@@ -2601,10 +2605,17 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         margin-top: -120px !important;
     }
 
+    /* logo or name, facts, Play and the round buttons, the overview, then the version, audio and subtitle choices */
     html.mui.mui-phonelayout .detailTextContainer {
+        display: flex !important;
+        flex-direction: column;
         padding-inline: 16px !important;
         text-align: center;
     }
+
+    html.mui.mui-phonelayout .detailTextContainer > .mainDetailButtons { order: 2; }
+    html.mui.mui-phonelayout .detailTextContainer > .overview-container { order: 3; }
+    html.mui.mui-phonelayout .detailTextContainer > .trackSelections { order: 4; margin-top: 12px; }
 
     html.mui.mui-phonelayout .detailNameContainer:not(.hide) {
         display: flex !important;
@@ -2686,7 +2697,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
 
     html.mui.mui-phonelayout.theme-dark .mainDetailButtons > :is(.btnResume, .btnPlay):not(.hide) {
         order: 0;
-        flex: 0 1 210px;
+        flex: 0 1 210px !important;
         align-items: center;
         justify-content: center;
         gap: 6px;
@@ -2724,7 +2735,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     /* the round buttons: 28px circles (played, favorite, trailer, open in, more) */
     html.mui.mui-phonelayout.theme-dark .mainDetailButtons > :is(.detailButton-autotext, .btnPlayTrailer, .btnShuffle):not(.hide) {
         order: 2;
-        flex: 0 0 28px;
+        flex: 0 0 28px !important;
         align-items: center;
         justify-content: center;
         width: 28px;
