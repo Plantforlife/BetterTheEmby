@@ -3085,30 +3085,99 @@
         root.classList.toggle('mui-route-item', r.path === 'item');
         root.classList.toggle('mui-route-home', r.path === 'home' || r.path === 'home.html');
         root.classList.toggle('mui-route-lib', lib);
+        if (r.path !== 'item') root.classList.remove('mui-route-season', 'mui-route-person', 'mui-route-named');
         syncTabBar(r);
         syncHeaderMore(r.path === 'item' || lib);
+        syncHeaderFav(view);
         pushIn(view, r, back);
+        syncHeaderPlay();
     }
 
-    // The header's ⋯ (details and libraries): on details Emby's item menu; in a library its views (Emby's tab row
-    // is hidden there, as in Emby's iOS app) and its toolbar's actions (sort, filter, shuffle...)
-    var headerMore = null;
+    // The header's own buttons (the stylesheet shows the ones a page has): ⋯ on details (Emby's item menu), in a
+    // library (its views, whose tab row is hidden as in Emby's iOS app, and its toolbar's actions) and on a person
+    // (Emby's menu); ♡ on a person (their favorite); ↑ on a season (its list back to the top)
+    var headerMore = null, headerFav = null, headerTop = null, headerPlay = null;
+    function shownView() { return document.querySelector('.page.view:not(.hide)'); }
+    function headerButton(cls, glyph, label, onclick) {
+        var b = el('button', 'headerButton headerSectionItem paper-icon-button-light ' + cls);
+        b.type = 'button';
+        b.setAttribute('aria-label', label);
+        b.appendChild(icon(glyph));
+        b.onclick = onclick;
+        return b;
+    }
     function syncHeaderMore(want) {
         if (!want || (headerMore && headerMore.isConnected)) return;
         var right = document.querySelector('.skinHeader:not(.videoOsdHeader) .headerRight');
         if (!right) return;
-        headerMore = el('button', 'headerButton headerSectionItem paper-icon-button-light mui-header-more');
-        headerMore.type = 'button';
-        headerMore.setAttribute('aria-label', L('更多', 'More'));
-        headerMore.appendChild(icon('more_horiz'));
-        headerMore.onclick = function () {
-            var view = document.querySelector('.page.view:not(.hide)');
+        headerFav = headerButton('mui-header-fav', 'favorite_border', L('收藏', 'Favorite'), function () { personFav(shownView()); });
+        headerTop = headerButton('mui-header-top', 'arrow_upward', L('回到顶部', 'Back to top'), function () {
+            var view = shownView();
+            if (view) viewScroller(view).scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        headerMore = headerButton('mui-header-more', 'more_horiz', L('更多', 'More'), function () {
+            var view = shownView();
             if (!view) return;
             if (view.__muiPd) pdMore(view.__muiPd, headerMore);
             else if (root.classList.contains('mui-route-lib')) libraryMenu(view, headerMore);
             else { var own = view.querySelector('.btnMoreCommands'); if (own) own.click(); }
-        };
-        right.appendChild(headerMore);
+        });
+        right.append(headerFav, headerTop, headerMore);
+    }
+    // the element a page scrolls in (a tabbed page its tab, an item page Emby's scroller around its content)
+    function viewScroller(view) {
+        var tab = view.querySelector(':scope > .tabContent.is-active');
+        if (tab) return tab;
+        for (var e = view.querySelector('.itemMainScrollSlider'), p = e && e.parentElement; p && p !== view.parentElement; p = p.parentElement) {
+            var o = getComputedStyle(p).overflowY;
+            if (o === 'auto' || o === 'scroll') return p;
+        }
+        return view;
+    }
+    function personFav(view) {
+        var p = view && view.__muiPerson, a = api();
+        if (!p || !a) return;
+        var ud = p.UserData = p.UserData || {}, on = !ud.IsFavorite;
+        ud.IsFavorite = on;
+        syncHeaderFav(view);
+        Promise.resolve(a.updateFavoriteStatus(a.getCurrentUserId(), p.Id, on)).then(function (r) {
+            if (r && typeof r === 'object' && 'IsFavorite' in r) ud.IsFavorite = r.IsFavorite;
+            syncHeaderFav(view);
+        }, function () { ud.IsFavorite = !on; syncHeaderFav(view); });
+    }
+    function syncHeaderFav(view) {
+        if (!headerFav) return;
+        var p = view && view.__muiPerson, on = !!(p && p.UserData && p.UserData.IsFavorite);
+        headerFav.firstChild.textContent = on ? 'favorite' : 'favorite_border';
+        headerFav.classList.toggle('mui-lit', on);
+    }
+    // On details, once the Play pill has scrolled under the header a small copy of it shows there, on the page's
+    // tint, as in Emby's iOS app (an IntersectionObserver on the pill, not a scroll listener)
+    function pdPin(st) {
+        if (!window.IntersectionObserver) return;
+        st.pinObs = new IntersectionObserver(function (es) {
+            var e = es[es.length - 1], r = e.boundingClientRect;
+            st.pinned = !e.isIntersecting && r.height > 0 && r.bottom < 140;
+            syncHeaderPlay();
+        }, { rootMargin: '-96px 0px 0px 0px' });
+        st.pinObs.observe(st.play);
+    }
+    function syncHeaderPlay() {
+        var view = shownView(), st = view && view.__muiPd;
+        var on = !!(st && st.pinned && isPhone() && root.classList.contains('mui-route-item'));
+        if (on && !(headerPlay && headerPlay.isConnected)) {
+            var left = document.querySelector('.skinHeader:not(.videoOsdHeader) .headerLeft');
+            if (!left) return;
+            headerPlay = el('button', 'mui-header-play');
+            headerPlay.type = 'button';
+            headerPlay.onclick = function () { var v = shownView(); if (v && v.__muiPd) pdPlay(v.__muiPd); };
+            left.appendChild(headerPlay);
+        }
+        if (on) {
+            headerPlay.textContent = st.play.textContent;
+            root.style.setProperty('--mui-page-tint', st.tint || 'rgb(20, 20, 22)');
+        }
+        root.classList.toggle('mui-pd-pinned', on);
     }
     var LIB_ACTIONS = [['btnShuffle', '随机播放', 'Shuffle'], ['btnSort', '排序', 'Sort'], ['btnFilter', '筛选', 'Filter'], ['btnViewSettings', '显示方式', 'View']];
     function libraryMenu(view, anchor) {
@@ -3182,6 +3251,7 @@
     // until the slide ends (Emby hides it at once). Going back shows the page at once: the system gesture moves it.
     var lastLeft = null;
     function phoneLeave(view) {
+        Array.prototype.forEach.call(document.querySelectorAll('.mui-sheet'), function (s) { s.remove(); });
         if (!view.classList.contains('page')) return;
         var frame = view.querySelector(':scope > .tabContent.is-active') || view;
         lastLeft = { view: view, frame: frame, y: frame.scrollTop, at: Date.now() };
@@ -3229,13 +3299,15 @@
         phoneTap = null;
         var ctl = view.controller && view.controller.currentItem;
         var known = ctl && String(ctl.Id) === id ? ctl : tap;
-        pdSeasonPage(view, known);
+        pdPlainPage(view, known);
         if (known && known.Type && !PD_TYPES[known.Type]) { pdUnmount(view); return; }
         pdMount(view, id, known);
     }
     function pdUnmount(view) {
         var st = view.__muiPd;
         if (st && st.root) st.root.remove();
+        if (st && st.stills) st.stills.remove();
+        if (st && st.pinObs) st.pinObs.disconnect();
         view.__muiPd = null;
         view.classList.remove('mui-pd-on');
     }
@@ -3302,6 +3374,7 @@
         st.root.append(art, body, st.eps);
         host.insertBefore(st.root, host.firstChild);
         view.classList.add('mui-pd-on');
+        pdPin(st);
         st.play.onclick = function () { pdPlay(st); };
         st.watched.onclick = function () { pdToggle(st, 'Played'); };
         st.fav.onclick = function () { pdToggle(st, 'IsFavorite'); };
@@ -3345,6 +3418,8 @@
         if (item.Overview) st.overview.textContent = stripTags(item.Overview);
         if (partial) return;
         st.item = item;
+        pdStills(view, st, item);
+        pdRenameRows(view);
         if (item.Type === 'Series') pdSeries(st, item);
         else pdSelect(st, item);
     }
@@ -3385,6 +3460,7 @@
         st.fav.firstChild.textContent = fav ? 'favorite' : 'favorite_border';
         var x = pdStreams(st);
         st.version.hidden = !(x.item && x.item.MediaSources && x.item.MediaSources.length > 1);
+        syncHeaderPlay();
     }
     // what Play plays: the item (or selected episode) with its full data, the version picked and its streams
     function pdStreams(st) {
@@ -3396,11 +3472,8 @@
     function pdPick(st, kind, anchor) {
         var x = pdStreams(st), items;
         if (!x.source) return;
-        if (kind === 'version') {
-            items = (x.item.MediaSources || []).map(function (s) {
-                return { id: s.Id, name: s.Name || s.Container || s.Id, secondaryText: sourceFacts(s), selected: s.Id === x.source.Id };
-            });
-        } else if (kind === 'audio') {
+        if (kind === 'version') { pdVersions(st, x); return; }
+        if (kind === 'audio') {
             var a = st.audioIndex != null ? st.audioIndex : x.source.DefaultAudioStreamIndex;
             items = x.streams.filter(function (s) { return s.Type === 'Audio'; }).map(function (s) {
                 return { id: String(s.Index), name: s.DisplayTitle || s.Language || '#' + s.Index, selected: s.Index === a };
@@ -3413,12 +3486,10 @@
         }
         if (!items.length) return;
         Emby.importModule('./modules/actionsheet/actionsheet.js').then(function (m) {
-            // a version's facts as its second line (Emby's sheet shows only the fields it is given)
-            return (m.default || m).show({ items: items, positionTo: anchor, fields: kind === 'version' ? ['Name', 'ShortOverview'] : null });
+            return (m.default || m).show({ items: items, positionTo: anchor });
         }).then(function (id) {
             if (id == null) return;
-            if (kind === 'version') { st.sourceId = id; st.audioIndex = st.subIndex = null; }
-            else if (kind === 'audio') st.audioIndex = +id;
+            if (kind === 'audio') st.audioIndex = +id;
             else st.subIndex = +id;
             pdState(st);
         }).catch(function () { });
@@ -3452,6 +3523,73 @@
                 playFromBeginning: true, showSeason: true, showSeries: true, share: true, edit: true, editImages: true });
         }).catch(function () { });
     }
+    // The version panel, after Emby's iOS app: a bottom sheet listing each version with its chips; the green button
+    // plays that version at once, the rest of the row makes it the one Play plays
+    function pdVersions(st, x) {
+        var sheet = el('div', 'mui-sheet'), shade = el('div', 'mui-sheet-shade'), box = el('div', 'mui-sheet-box');
+        var head = el('div', 'mui-sheet-head'), cancel = el('button', 'mui-sheet-cancel', L('取消', 'Cancel'));
+        cancel.type = 'button';
+        head.append(cancel, el('div', 'mui-sheet-title', L('选择版本', 'Versions')));
+        box.appendChild(head);
+        x.item.MediaSources.forEach(function (s) {
+            var on = s.Id === x.source.Id, row = el('div', 'mui-sheet-row' + (on ? ' mui-sheet-on' : ''));
+            var play = el('button', 'mui-sheet-play'), info = el('button', 'mui-sheet-info'), chips = el('span', 'mui-sheet-chips');
+            play.type = info.type = 'button';
+            play.setAttribute('aria-label', L('播放此版本', 'Play this version'));
+            play.appendChild(icon('play_arrow'));
+            sourceChips(s).forEach(function (t) { chips.appendChild(el('span', '', t)); });
+            info.append(el('span', 'mui-sheet-name', s.Name || s.Container || ''), chips);
+            row.append(play, info);
+            if (on) row.appendChild(icon('check'));
+            play.onclick = function () { pick(s, true); };
+            info.onclick = function () { pick(s, false); };
+            box.appendChild(row);
+        });
+        sheet.append(shade, box);
+        document.body.appendChild(sheet);
+        void sheet.offsetWidth;
+        sheet.classList.add('mui-sheet-open');
+        function close() {
+            sheet.classList.remove('mui-sheet-open');
+            setTimeout(function () { sheet.remove(); }, 300);
+        }
+        function pick(s, now) {
+            st.sourceId = s.Id;
+            st.audioIndex = st.subIndex = null;
+            pdState(st);
+            close();
+            if (now) pdPlay(st);
+        }
+        shade.onclick = cancel.onclick = close;
+    }
+    // a film's or show's backdrops as a row of stills (剧照) after the cast, as in Emby's iOS app
+    function pdStills(view, st, item) {
+        var tags = item.BackdropImageTags || [], key = item.Id + ':' + tags.join(',');
+        if (st.stills && st.stills.isConnected && st.stillsKey === key) return;
+        if (st.stills) st.stills.remove();
+        st.stills = null;
+        if (tags.length < 2 || (item.Type !== 'Movie' && item.Type !== 'Series')) return;
+        var sec = st.stills = el('section', 'mui-stills'), row = el('div', 'mui-stills-row');
+        st.stillsKey = key;
+        tags.forEach(function (tag, i) {
+            var pic = el('div', 'mui-stills-pic'), im = el('img');
+            im.alt = '';
+            im.loading = 'lazy';
+            im.decoding = 'async';
+            im.src = imgUrl(item.Id, 'Backdrop', tag, 640, 80, i);
+            pic.appendChild(im);
+            row.appendChild(pic);
+        });
+        sec.append(el('h2', 'mui-stills-title', L('剧照', 'Stills')), row);
+        var people = view.querySelector('.peopleSection');
+        if (people && people.parentNode) people.parentNode.insertBefore(sec, people.nextSibling);
+        else st.root.appendChild(sec);
+    }
+    // Emby's 其他类似 row is 相似作品 in Emby's iOS app
+    function pdRenameRows(view) {
+        var t = view.querySelector('.similarSection .sectionTitle');
+        if (t && !t.children.length) t.textContent = L('相似作品', t.textContent);
+    }
     // the page's colour: the lower half of its artwork, darkened under white text
     function pdTint(view, img) {
         try {
@@ -3462,7 +3600,10 @@
             var d = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0;
             for (var i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
             var k = .3 / (d.length / 4);
-            view.style.setProperty('--mui-tint', 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')');
+            var tint = 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')';
+            view.style.setProperty('--mui-tint', tint);
+            if (view.__muiPd) view.__muiPd.tint = tint;
+            syncHeaderPlay();
         } catch (e) { }
     }
     // a show: its seasons, and the episodes of the one with the next episode to watch
@@ -3528,15 +3669,55 @@
             if (s) pdSeason(st, s, null);
         }).catch(function () { });
     }
-    // a season: its episodes as a plain list under a header with its name (Emby's top part makes way)
-    function pdSeasonPage(view, item) {
-        var season = !!item && item.Type === 'Season';
+    // Seasons and people, as in Emby's iOS app: Emby's top part makes way and the header shows the name; a season
+    // keeps Emby's episode list (restyled), a person gets a grid of the films and shows they are in (pdWorks)
+    function pdPlainPage(view, item) {
+        var type = item && item.Type, season = type === 'Season', person = type === 'Person';
         view.classList.toggle('mui-season', season);
+        view.classList.toggle('mui-person', person);
         root.classList.toggle('mui-route-season', season);
-        if (season) root.style.setProperty('--mui-title', JSON.stringify(item.Name || ''));
+        root.classList.toggle('mui-route-person', person);
+        root.classList.toggle('mui-route-named', season || person);
+        if (season || person) root.style.setProperty('--mui-title', JSON.stringify(item.Name || ''));
+        if (person) {
+            view.__muiPerson = item;
+            pdWorks(view, item);
+            syncHeaderFav(view);
+        } else if (view.__muiWorks) {
+            view.__muiWorks.remove();
+            view.__muiWorks = view.__muiPerson = null;
+        }
+    }
+    function pdWorks(view, person) {
+        var host = view.querySelector('.itemMainScrollSlider'), id = String(person.Id);
+        if (!host || (view.__muiWorks && view.__muiWorks.dataset.id === id && view.__muiWorks.isConnected)) return;
+        if (view.__muiWorks) view.__muiWorks.remove();
+        var sec = view.__muiWorks = el('section', 'mui-works'), a = api();
+        sec.dataset.id = id;
+        host.insertBefore(sec, host.firstChild);
+        a.getItems(a.getCurrentUserId(), { PersonIds: id, Recursive: true, IncludeItemTypes: 'Movie,Series,Video,MusicVideo',
+            SortBy: 'ProductionYear,SortName', SortOrder: 'Ascending', Fields: 'PrimaryImageAspectRatio,ProductionYear',
+            ImageTypeLimit: 1, EnableImageTypes: 'Primary', Limit: 300 }).then(function (r) {
+            if (view.__muiWorks !== sec) return;
+            (r && r.Items || []).forEach(function (it) {
+                var b = el('button', 'mui-work'), pic = el('div', 'mui-work-pic');
+                b.type = 'button';
+                if (it.ImageTags && it.ImageTags.Primary) {
+                    var im = el('img');
+                    im.alt = '';
+                    im.loading = 'lazy';
+                    im.decoding = 'async';
+                    im.src = imgUrl(it.Id, 'Primary', it.ImageTags.Primary, 300, 80);
+                    pic.appendChild(im);
+                }
+                b.append(pic, el('strong', '', it.Name || ''), el('span', '', it.ProductionYear ? String(it.ProductionYear) : ''));
+                b.onclick = function () { phoneTap = { id: String(it.Id), item: it, at: Date.now() }; showItem(it); };
+                sec.appendChild(b);
+            });
+        }, function () { });
     }
     function phoneDetail(view, item) {
-        pdSeasonPage(view, item);
+        pdPlainPage(view, item);
         if (PD_TYPES[item.Type]) {
             if (!view.__muiPd) pdMount(view, String(item.Id), item);
             pdFill(view, item);
@@ -3544,17 +3725,18 @@
     }
 
     function pad2(n) { return (n < 10 ? '0' : '') + n; }
-    function pictureSize(v) {
-        return (v.Width >= 3200 || v.Height >= 2000 ? '4K' : v.Height >= 1000 || v.Width >= 1800 ? '1080p' : v.Height >= 700 ? '720p' : v.Height + 'p') + ' ' + (v.VideoRange || 'SDR');
+    function resolution(v) {
+        return v.Width >= 3200 || v.Height >= 2000 ? '4K' : v.Height >= 1000 || v.Width >= 1800 ? '1080p' : v.Height >= 700 ? '720p' : v.Height + 'p';
     }
-    // a version in the version picker: its picture, codec, bit rate and size
-    function sourceFacts(s) {
-        var v = (s.MediaStreams || []).find(function (m) { return m.Type === 'Video'; }), parts = [];
-        if (v && v.Height) parts.push(pictureSize(v));
-        if (v && v.Codec) parts.push(v.Codec.toUpperCase());
-        if (s.Bitrate) parts.push((s.Bitrate / 1e6).toFixed(1) + ' Mbps');
-        if (s.Size) parts.push((s.Size / 1073741824).toFixed(1) + ' GB');
-        return parts.join(' · ');
+    function pictureSize(v) { return resolution(v) + ' ' + (v.VideoRange || 'SDR'); }
+    // a version's chips in the version panel: size, bit rate, resolution, range, codec
+    function sourceChips(s) {
+        var v = (s.MediaStreams || []).find(function (m) { return m.Type === 'Video'; }), chips = [];
+        if (s.Size) chips.push(s.Size >= 1073741824 ? (s.Size / 1073741824).toFixed(1) + ' GB' : (s.Size / 1048576).toFixed(1) + ' MB');
+        if (s.Bitrate) chips.push((s.Bitrate / 1e6).toFixed(1) + ' Mbps');
+        if (v && v.Height) chips.push(resolution(v), v.VideoRange || 'SDR');
+        if (v && v.Codec) chips.push(v.Codec.toUpperCase());
+        return chips;
     }
     function episodeFacts(ep, asParts) {
         var parts = [], rating = '';
