@@ -3392,7 +3392,9 @@
         var x = pdStreams(st), items;
         if (!x.source) return;
         if (kind === 'version') {
-            items = (x.item.MediaSources || []).map(function (s) { return { id: s.Id, name: s.Name || s.Container || s.Id, selected: s.Id === x.source.Id }; });
+            items = (x.item.MediaSources || []).map(function (s) {
+                return { id: s.Id, name: s.Name || s.Container || s.Id, secondaryText: sourceFacts(s), selected: s.Id === x.source.Id };
+            });
         } else if (kind === 'audio') {
             var a = st.audioIndex != null ? st.audioIndex : x.source.DefaultAudioStreamIndex;
             items = x.streams.filter(function (s) { return s.Type === 'Audio'; }).map(function (s) {
@@ -3528,6 +3530,18 @@
     }
 
     function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    function pictureSize(v) {
+        return (v.Width >= 3200 || v.Height >= 2000 ? '4K' : v.Height >= 1000 || v.Width >= 1800 ? '1080p' : v.Height >= 700 ? '720p' : v.Height + 'p') + ' ' + (v.VideoRange || 'SDR');
+    }
+    // a version in the version picker: its picture, codec, bit rate and size
+    function sourceFacts(s) {
+        var v = (s.MediaStreams || []).find(function (m) { return m.Type === 'Video'; }), parts = [];
+        if (v && v.Height) parts.push(pictureSize(v));
+        if (v && v.Codec) parts.push(v.Codec.toUpperCase());
+        if (s.Bitrate) parts.push((s.Bitrate / 1e6).toFixed(1) + ' Mbps');
+        if (s.Size) parts.push((s.Size / 1073741824).toFixed(1) + ' GB');
+        return parts.join(' · ');
+    }
     function episodeFacts(ep, asParts) {
         var parts = [], rating = '';
         if (ep.RunTimeTicks) {
@@ -3539,7 +3553,7 @@
         if (ep.OfficialRating) parts.push(rating = ep.OfficialRating);
         var streams = ep.MediaStreams || (ep.MediaSources && ep.MediaSources[0] && ep.MediaSources[0].MediaStreams) || [];
         var v = streams.find(function (s) { return s.Type === 'Video'; });
-        if (v && v.Height) parts.push((v.Width >= 3200 || v.Height >= 2000 ? '4K' : v.Height >= 1000 || v.Width >= 1800 ? '1080p' : v.Height >= 700 ? '720p' : v.Height + 'p') + ' ' + (v.VideoRange || 'SDR'));
+        if (v && v.Height) parts.push(pictureSize(v));
         if (asParts) return parts.map(function (t) { return { text: t, rating: t === rating }; });
         return parts.join('   ');
     }
