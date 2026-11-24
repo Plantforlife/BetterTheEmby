@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.0.3.26 on the test server)
+## Unreleased (1.0.3.28 on the test server)
 
 - Android: videos can play in an external player, REX Player by default. New settings **External player on Android** (off by default) and **Package of the external player** (`xyz.mpv.rex`; empty lets Android ask). With it on, in an Android browser or the web client added to the home screen, every way of playing a video (play and resume buttons, episode and Continue Watching cards, the phone layout's buttons, the context menu) opens the file itself in that player, not transcoded, in the chosen version, with its title and from where Emby would have started. Music, Live TV, remote files and casting stay with Emby.
 - Android browsers showing the desktop site (Edge on Android, whose user agent then reads "X11; Linux x86_64") count as Android too, by a touch screen as the main pointer; they played videos in the browser.
@@ -17,6 +17,7 @@
 - Phones: the document-scroll mode, the old rebuilt detail page and its scroll-linked artwork, the entrance hold, the popover menus, the blurred page art and the backdrop filters are gone. Pages flashed on the way in, scrolling stuttered and a back swipe on a real phone could freeze the page.
 - Fixed: PotPlayer resumed at the wrong position (a clock() name clash).
 - Phones, closer to Emby's iOS app: on details the header's search and a ⋯ (Emby's item menu) share a capsule; framed round buttons with audio, subtitle and version pickers whose choice goes to Play (versions list picture, codec, bit rate and size), a wider Play pill, the rating in a small frame, 4:5 cast photos, larger episode cards. Libraries lose their tab row and toolbar for a ⋯ menu of their views, sort, filter and display options, with left-aligned grids. Home rows take the reference's sizes, with Emby's mark in the header. A season opens as a plain episode list under a header with its name. The page under a sliding details page drifts left and dims.
+- Phones, after the rest of the reference: stills after the cast (a film's or show's backdrops, else its chapter pictures); once Play scrolls under the header a small Play shows there on the page's tint; 其他类似 is called 相似作品; the sliding details page has rounded corners; versions open a bottom panel with each version's size, bit rate, resolution, range and codec and a green button that plays it; a season's episodes show their overview beside the picture with ↑ in the header; a person opens as a grid of their films and shows with ♡ and ⋯ in the header.
 
 ## 1.0.2.1 — 2026-11-07
 
