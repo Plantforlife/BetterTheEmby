@@ -2512,7 +2512,6 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
 
     html.mui.mui-phonelayout .mainDetailButtons > .detailButton.raised:not(.hide) {
         order: 0;
-        display: inline-flex !important;
         flex: 1 1 0;
         align-items: center;
         justify-content: center;
@@ -2551,7 +2550,6 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     /* played, favorite, open in, more: a 38px circle over an 11px label */
     html.mui.mui-phonelayout.theme-dark .mainDetailButtons > .detailButton-autotext:not(.hide) {
         order: 2;
-        display: inline-flex !important;
         flex-direction: column;
         align-items: center;
         gap: 4px;
