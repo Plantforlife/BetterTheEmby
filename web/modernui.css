@@ -2231,56 +2231,102 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
 
 /* ---------- phones ----------
    Below 40em the plugin keeps Emby's own mobile pages and Emby's own scrolling, and restyles them after Emby's iOS
-   app: rounded cards and controls, compact type and sizes, a centred detail header. Emby draws a page once, so
-   nothing pops in or is swapped after it shows. Nothing moves with the scroll, and nothing that scrolls or animates
-   sits under a backdrop filter (each one costs the GPU a copy and a blur of what lies under it on every frame).
+   app: a fixed, translucent header and a floating tab bar that the rows pass under, compact rows of rounded cards,
+   and details centred under their artwork, which runs up behind the header and fades into a page tinted from it.
+   modernui.js adds the tab bar, the tint, the slide in from the right and the episode picker (phoneRoute and after).
+   Emby draws a page once, so nothing pops in or is swapped after it shows. Nothing moves with the scroll, and
+   nothing that scrolls sits under a backdrop filter (each one costs the GPU a copy and a blur every frame).
    Album Tint's phone layout of the music player follows this block. */
+.mui-tabbar { display: none; }
+
 @media (max-width: 40em) {
+    html.mui.mui-phonelayout {
+        --mui-radius: 8px;
+        --mui-blue: #3478f6;
+    }
+
     /* no blurred art behind the pages, no banner */
     html.mui.mui-phonelayout #mui-bg,
     html.mui.mui-phonelayout .mui-spotlight {
         display: none !important;
     }
 
-    /* ---- header: clear over the top of a page, a solid band once it scrolls (Emby's own headroom classes) ---- */
-    html.mui.mui-phonelayout.theme-dark .skinHeader.headroom-scrolling:not(.videoOsdHeader) {
-        background-color: rgb(20, 20, 22) !important;
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-        box-shadow: 0 1px 0 rgba(255, 255, 255, .06);
+    /* ---- header: fixed (Emby slides it away while scrolling down), translucent over lists, clear on details ---- */
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) {
+        translate: none !important;
+        transform: none !important;
     }
 
-    /* its buttons: 34px circles, dark over pictures, faint on the band */
+    html.mui.mui-phonelayout.theme-dark .skinHeader:not(.videoOsdHeader) {
+        background-color: rgba(10, 10, 12, .84) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        box-shadow: none !important;
+    }
+
+    html.mui.mui-phonelayout.theme-dark.mui-route-item .skinHeader:not(.videoOsdHeader) {
+        background-color: transparent !important;
+    }
+
+    /* its buttons: 32px circles */
     html.mui.mui-phonelayout.theme-dark .skinHeader:not(.videoOsdHeader) .headerButton {
-        width: 34px;
-        height: 34px;
+        width: 32px;
+        height: 32px;
         min-width: 0;
         margin: 0 4px;
         padding: 0;
         border-radius: 50%;
-        background: rgba(0, 0, 0, .34);
+        background: rgba(255, 255, 255, .1);
         transition: none !important;
     }
 
-    html.mui.mui-phonelayout.theme-dark .skinHeader.headroom-scrolling:not(.videoOsdHeader) .headerButton {
-        background: rgba(255, 255, 255, .08);
+    html.mui.mui-phonelayout.theme-dark.mui-route-item .skinHeader:not(.videoOsdHeader) .headerButton {
+        background: rgba(0, 0, 0, .38);
     }
 
     html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .headerButton .md-icon {
-        font-size: 20px;
+        font-size: 19px;
     }
 
+    /* the page's name in the middle */
     html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .pageTitle {
-        font-size: 17px;
+        position: absolute;
+        left: 50%;
+        max-width: 56%;
+        margin: 0;
+        transform: translateX(-50%);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 15px;
         font-weight: 600;
+        pointer-events: none;
     }
 
-    /* Emby puts the item's logo into the header on details: the big one at the top of the page says the same */
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .headerCastButton {
+        display: none !important;
+    }
+
+    /* details: back on the left, search on the right */
+    html.mui.mui-phonelayout.mui-route-item .skinHeader:not(.videoOsdHeader) :is(.headerMenuButton, .headerUserButton) {
+        display: none !important;
+    }
+
+    html.mui.mui-phonelayout.mui-route-item .skinHeader:not(.videoOsdHeader) .headerSearchButton {
+        display: inline-flex !important;
+    }
+
+    /* Emby puts the item's logo into the header on details: the big one on the page says the same */
     html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .pageTitleWithLogo {
         visibility: hidden !important;
     }
 
-    /* ---- tabs (Home / Favorites, a library's views): a small segmented control ---- */
+    /* the home page's Home / Favorites tabs are the tab bar's */
+    html.mui.mui-phonelayout.mui-route-home .skinHeader .tabs-viewmenubar-backgroundcontainer {
+        display: none !important;
+    }
+
+    /* ---- tabs of a library (movies, shows, favorites...): a small segmented control ---- */
     html.mui.mui-phonelayout.theme-dark .skinHeader .tabs-viewmenubar-backgroundcontainer {
         background: transparent !important;
         box-shadow: none !important;
@@ -2291,10 +2337,10 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     html.mui.mui-phonelayout.theme-dark .tabs-viewmenubar-backgroundcontainer .emby-tabs-slider {
         padding: 3px;
         border-radius: 16px;
-        background: rgba(36, 36, 40, .86);
+        background: rgba(255, 255, 255, .08);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+        box-shadow: none;
     }
 
     html.mui.mui-phonelayout .tabs-viewmenubar-backgroundcontainer .emby-tab-button {
@@ -2310,7 +2356,6 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         box-shadow: none;
     }
 
-    /* a tab bar wider than the screen (a music library's folder tabs) scrolls sideways without a scroll bar */
     html.mui.mui-phonelayout .tabs-viewmenubar {
         scrollbar-width: none;
         overscroll-behavior-x: contain;
@@ -2318,6 +2363,62 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
 
     html.mui.mui-phonelayout .tabs-viewmenubar::-webkit-scrollbar {
         display: none;
+    }
+
+    /* ---- the tab bar (modernui.js): a floating capsule the rows pass under; Emby's own tab bar goes ---- */
+    html.mui.mui-phonelayout .appfooter .dockedtabs {
+        display: none !important;
+    }
+
+    html.mui.mui-phonelayout.mui-tabbar-on .mui-tabbar {
+        position: fixed;
+        z-index: 1000;
+        left: 16px;
+        right: 16px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        gap: 2px;
+        max-width: 400px;
+        height: 52px;
+        margin: 0 auto;
+        padding: 4px;
+        box-sizing: border-box;
+        border-radius: 26px;
+        background: rgba(34, 34, 38, .9);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 10px 28px rgba(0, 0, 0, .5);
+    }
+
+    html.mui.mui-phonelayout .mui-tabbar-tab {
+        flex: 1 1 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 22px;
+        background: transparent;
+        color: rgba(255, 255, 255, .62);
+        font: inherit;
+        font-size: 10px;
+        line-height: 12px;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html.mui.mui-phonelayout .mui-tabbar-tab .md-icon {
+        font-size: 22px;
+    }
+
+    html.mui.mui-phonelayout .mui-tabbar-tab.mui-tabbar-on {
+        background: rgba(255, 255, 255, .12);
+        color: var(--mui-blue);
+    }
+
+    /* the pages that show it end above it */
+    html.mui.mui-phonelayout.mui-tabbar-on .page:not(.hide) :is(.sections.scrollSlider, .padded-bottom-page) {
+        padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
     /* ---- nothing that scrolls or moves is blurred: buttons, selects, card buttons, menus, the drawer, dialogs ---- */
@@ -2336,12 +2437,12 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         background: rgb(22, 22, 24) !important;
     }
 
-    /* ---- rows and cards: compact type, rounded corners (the desktop's 10px), Emby's paint containment ---- */
+    /* ---- rows and cards: compact type, rounded corners, Emby's paint containment ---- */
     html.mui.mui-phonelayout .sectionTitle-cards,
     html.mui.mui-phonelayout .verticalSection > .sectionTitle {
-        font-size: 17px;
+        font-size: 16px;
         font-weight: 600;
-        line-height: 24px;
+        line-height: 22px;
         letter-spacing: 0;
     }
 
@@ -2361,9 +2462,9 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     html.mui.mui-phonelayout .sectionTitleTextButton::after {
         content: "More";
         flex: 0 0 auto;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 400;
-        color: rgba(255, 255, 255, .55);
+        color: var(--mui-blue);
     }
 
     html.mui.mui-phonelayout[lang^="zh"] .sectionTitleTextButton::after {
@@ -2371,8 +2472,8 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     }
 
     html.mui.mui-phonelayout .cardText {
-        font-size: 13px;
-        line-height: 18px;
+        font-size: 11.5px;
+        line-height: 16px;
     }
 
     html.mui.mui-phonelayout .cardText-first {
@@ -2380,15 +2481,14 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     }
 
     html.mui.mui-phonelayout .cardText-secondary {
-        font-size: 12px;
-        color: rgba(255, 255, 255, .55);
+        font-size: 11px;
+        color: rgba(255, 255, 255, .5);
     }
 
     html.mui.mui-phonelayout .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card {
         contain: layout paint style !important;
     }
 
-    /* card pictures appear when loaded instead of fading and settling from a zoom */
     html.mui.mui-phonelayout img.cardImage {
         transition: none;
     }
@@ -2397,45 +2497,73 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         transform: none;
     }
 
-    /* home rows at the reference's sizes: about three library tiles, one and a half Continue Watching cards and
-       three posters to a screen */
+    /* resume progress: a blue line along the bottom of the picture */
+    html.mui.mui-phonelayout .card .innerCardFooter {
+        background: none !important;
+    }
+
+    html.mui.mui-phonelayout .card .innerCardFooter .itemProgressBar {
+        height: 3px !important;
+        margin: 0 !important;
+        border-radius: 0;
+        background: rgba(255, 255, 255, .22) !important;
+    }
+
+    html.mui.mui-phonelayout .card .innerCardFooter .itemProgressBarForeground {
+        border-radius: 0;
+        background: var(--mui-blue) !important;
+    }
+
+    /* unwatched episodes: a blue count in the corner */
+    html.mui.mui-phonelayout.theme-dark .card .countIndicator {
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        box-sizing: border-box;
+        border-radius: 9px;
+        background: var(--mui-blue) !important;
+        box-shadow: none;
+        font-size: 11px;
+        line-height: 18px;
+    }
+
+    /* home rows at the reference's sizes: about three library tiles, two Continue Watching cards and three posters
+       to a screen */
     html.mui.mui-phonelayout .verticalSection .backdropCard:not(.backdropCard-horiz) {
-        width: 31vw !important;
+        width: 29vw !important;
     }
 
     html.mui.mui-phonelayout .verticalSection .backdropCard-horiz {
-        width: 60vw !important;
+        width: 46vw !important;
     }
 
     html.mui.mui-phonelayout .verticalSection .portraitCard-horiz,
     html.mui.mui-phonelayout .verticalSection .squareCard-horiz {
-        width: 31vw !important;
+        width: 30vw !important;
     }
 
-    /* albums three to a row in grids */
     html.mui.mui-phonelayout .vertical-wrap > .squareCard {
         width: 33.333% !important;
     }
 
-    /* rows: a heading sits 10px over its cards and 28px under the row before */
+    /* rows: a heading sits 8px over its cards and 24px under the row before */
     html.mui.mui-phonelayout .sections.scrollSlider {
-        row-gap: 28px;
+        row-gap: 24px;
     }
 
     html.mui.mui-phonelayout .verticalSection .emby-scroller.scrollX.padded-top-focusscale {
-        padding-top: 10px !important;
+        padding-top: 8px !important;
         margin-top: 0 !important;
         padding-bottom: 0 !important;
         margin-bottom: 0 !important;
     }
 
     html.mui.mui-phonelayout .verticalSection .emby-scroller.scrollX .cardBox {
-        margin-bottom: 4px !important;
+        margin-bottom: 2px !important;
     }
 
-    /* grids: 16px from one row's titles to the next row's posters (Emby's .cardBox-bottompadded is !important) */
     html.mui.mui-phonelayout .vertical-wrap > .card .cardBox {
-        margin-bottom: 16px !important;
+        margin-bottom: 14px !important;
     }
 
     /* one page edge: 16px on both sides (Emby's 3.4% came out at 12.75px on a 375px screen) */
@@ -2444,7 +2572,6 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     html.mui.mui-phonelayout .padded-right { padding-inline-end: 16px; }
     html.mui.mui-phonelayout .padded-right-page { padding-inline-end: calc(16px + env(safe-area-inset-right, 0px)); }
 
-    /* a card's title that doesn't fit ends in an ellipsis instead of being cut off mid-character */
     html.mui.mui-phonelayout .cardText > .textActionButton {
         display: inline-block;
         max-width: 100%;
@@ -2454,7 +2581,26 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         vertical-align: top;
     }
 
-    /* ---- details: centred under the artwork, as in Emby's iOS app ---- */
+    /* ---- details: the artwork behind the header fades into a page tinted from it; all centred under it ---- */
+    html.mui.mui-phonelayout .itemView {
+        background-color: var(--mui-tint, rgb(14, 14, 16)) !important;
+        transition: background-color .5s ease;
+    }
+
+    html.mui.mui-phonelayout .itemView .itemBackdropContainer,
+    html.mui.mui-phonelayout .itemView .itemBackdrop {
+        height: min(56vh, 480px) !important;
+    }
+
+    html.mui.mui-phonelayout .itemView .itemBackdrop {
+        -webkit-mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, .55) 70%, transparent 100%);
+        mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, .55) 70%, transparent 100%);
+    }
+
+    html.mui.mui-phonelayout .itemView .detailMainContainer {
+        margin-top: -120px !important;
+    }
+
     html.mui.mui-phonelayout .detailTextContainer {
         padding-inline: 16px !important;
         text-align: center;
@@ -2467,9 +2613,9 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     }
 
     html.mui.mui-phonelayout .mui-detail-logo {
-        max-width: 64%;
-        max-height: 60px;
-        margin-inline: auto;
+        max-width: 62%;
+        max-height: 68px;
+        margin: 0 auto 6px;
     }
 
     html.mui.mui-phonelayout .detailTextContainer .itemName-primary {
@@ -2480,22 +2626,50 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     }
 
     html.mui.mui-phonelayout .detailTextContainer .itemName-secondary {
-        font-size: 14px;
+        font-size: 13px;
         text-align: center;
     }
 
-    html.mui.mui-phonelayout .detailTextContainer .mediaInfo {
+    html.mui.mui-phonelayout .detailTextContainer .mediaInfo,
+    html.mui.mui-phonelayout :is(.mui-ep-facts, .mui-ep-genres) {
         justify-content: center;
-        font-size: 12px;
-        color: rgba(255, 255, 255, .7);
+        font-size: 11.5px;
+        line-height: 18px;
+        color: rgba(255, 255, 255, .72);
     }
 
-    /* the buttons: Play (and Trailer or Shuffle) on one row, the labelled round buttons on the next */
+    /* a show: the selected episode's name, facts and the show's genres in place of the show's facts */
+    html.mui.mui-phonelayout .mui-series-sel .detailTextContainer .detail-mediaInfoPrimary {
+        display: none !important;
+    }
+
+    html.mui.mui-phonelayout .mui-ep-line {
+        min-height: 18px;
+        margin-top: 4px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 18px;
+    }
+
+    html.mui.mui-phonelayout .mui-ep-facts {
+        min-height: 18px;
+        margin-top: 2px;
+        white-space: pre;
+    }
+
+    html.mui.mui-phonelayout .mui-ep-genres:empty {
+        display: none;
+    }
+
+    /* the buttons: a blue Play pill on its own row, the round buttons under it */
     html.mui.mui-phonelayout .mainDetailButtons:not(.hide) {
         display: flex !important;
         flex-wrap: wrap !important;
         justify-content: center !important;
-        gap: 12px 16px;
+        gap: 12px 8px;
         margin-top: 12px !important;
     }
 
@@ -2510,29 +2684,29 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         margin: 0 !important;
     }
 
-    html.mui.mui-phonelayout .mainDetailButtons > .detailButton.raised:not(.hide) {
+    html.mui.mui-phonelayout.theme-dark .mainDetailButtons > :is(.btnResume, .btnPlay):not(.hide) {
         order: 0;
-        flex: 1 1 0;
+        flex: 0 1 210px;
         align-items: center;
         justify-content: center;
         gap: 6px;
         min-width: 0;
-        max-width: 240px;
-        height: 40px;
+        height: 34px;
         padding: 0 16px !important;
-        border-radius: 20px !important;
-        font-size: 15px;
+        border-radius: 17px !important;
+        background: var(--mui-blue) !important;
+        color: #fff !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, .3) !important;
+        font-size: 14px;
         font-weight: 600;
         white-space: nowrap;
     }
 
-    html.mui.mui-phonelayout .mainDetailButtons > .detailButton.raised .md-icon {
-        position: static;
-        margin: 0;
-        font-size: 20px;
+    html.mui.mui-phonelayout .mainDetailButtons > :is(.btnResume, .btnPlay) .md-icon {
+        display: none;
     }
 
-    html.mui.mui-phonelayout .mainDetailButtons > .detailButton.raised > span {
+    html.mui.mui-phonelayout .mainDetailButtons > :is(.btnResume, .btnPlay) > span {
         position: static;
         display: block;
         width: auto;
@@ -2547,80 +2721,90 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         flex: 0 0 100%;
     }
 
-    /* played, favorite, open in, more: a 38px circle over an 11px label */
-    html.mui.mui-phonelayout.theme-dark .mainDetailButtons > .detailButton-autotext:not(.hide) {
+    /* the round buttons: 28px circles (played, favorite, trailer, open in, more) */
+    html.mui.mui-phonelayout.theme-dark .mainDetailButtons > :is(.detailButton-autotext, .btnPlayTrailer, .btnShuffle):not(.hide) {
         order: 2;
-        flex-direction: column;
+        flex: 0 0 28px;
         align-items: center;
-        gap: 4px;
-        width: 56px;
-        height: auto;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        min-width: 0;
         padding: 0 !important;
-        background: transparent !important;
+        border-radius: 50% !important;
+        background: rgba(255, 255, 255, .12) !important;
         box-shadow: none !important;
+        color: #fff !important;
     }
 
-    html.mui.mui-phonelayout .mainDetailButtons > .detailButton-autotext .detailButton-autotext-icon {
-        display: grid;
-        place-items: center;
-        width: 38px;
-        height: 38px;
-        margin: 0;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, .1);
-        font-size: 20px;
+    html.mui.mui-phonelayout .mainDetailButtons > :is(.detailButton-autotext, .btnPlayTrailer, .btnShuffle) :is(.detailButton-autotext-text, span) {
+        display: none !important;
     }
 
-    html.mui.mui-phonelayout .mainDetailButtons > .detailButton-autotext .detailButton-autotext-text {
+    html.mui.mui-phonelayout .mainDetailButtons > :is(.detailButton-autotext, .btnPlayTrailer, .btnShuffle) .md-icon {
+        position: static;
+        width: auto;
+        height: auto;
         margin: 0;
-        font-size: 11px;
-        line-height: 14px;
-        color: rgba(255, 255, 255, .7);
-        white-space: nowrap;
+        background: none;
+        font-size: 16px;
     }
 
     html.mui.mui-phonelayout .detailTextContainer .tagline {
-        margin-top: 16px;
-        font-size: 14px;
-        font-weight: 600;
-        line-height: 20px;
-        text-align: start;
+        display: none !important;
     }
 
     html.mui.mui-phonelayout .detailTextContainer .overview-container {
-        font-size: 13.5px;
-        line-height: 21px;
-        color: rgba(255, 255, 255, .82);
+        margin-top: 12px;
+        font-size: 12.5px;
+        line-height: 19px;
+        color: rgba(255, 255, 255, .85);
         text-align: start;
     }
 
-    /* version, audio and subtitles: compact rows */
     html.mui.mui-phonelayout .detailTextContainer .trackSelections {
-        font-size: 13px;
+        font-size: 12px;
         text-align: start;
     }
 
     html.mui.mui-phonelayout.theme-dark .detailTextContainer select.detailTrackSelect {
-        height: 30px;
+        height: 28px;
         padding-block: 0 !important;
-        border-radius: 15px !important;
-        font-size: 13px;
+        border-radius: 14px !important;
+        font-size: 12px;
     }
 
-    /* episodes, cast and the rows of a detail page: smaller, rounded cards */
+    /* episodes, cast and the rows of a detail page: small rounded cards; the selected episode has a white outline */
     html.mui.mui-phonelayout :is(.seriesItemsSection, .moreFromSeasonSection, .specialsSection, .additionalPartsSection) .itemsContainer > .card {
-        width: 44vw !important;
+        width: 33vw !important;
+    }
+
+    html.mui.mui-phonelayout .seriesItemsSection .card.mui-ep-on .cardImageContainer {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
     }
 
     html.mui.mui-phonelayout .peopleSection .itemsContainer > .card {
-        width: 25vw !important;
+        width: 22vw !important;
     }
 
     html.mui.mui-phonelayout :is(.similarSection, .moreFromArtistSection, .collectionItemsSection) .itemsContainer > .card {
-        width: 31vw !important;
+        width: 30vw !important;
     }
 
-    /* ---- Emby's tab bar along the bottom, as a floating rounded bar ---- */
+    /* ---- the slide in from the right (modernui.js): the page it was opened from stays underneath until it ends ---- */
+    html.mui.mui-phonelayout .page.view.mui-under {
+        display: flex !important;
+        z-index: 0 !important;
+        pointer-events: none;
+    }
+
+    html.mui.mui-phonelayout .page.view.mui-pushing {
+        z-index: 2 !important;
+        box-shadow: -12px 0 32px rgba(0, 0, 0, .45);
+    }
+
+    /* ---- the mini player: a rounded, solid bar, above the tab bar where that shows ---- */
     html.mui.mui-phonelayout .appfooter {
         background: transparent !important;
         -webkit-backdrop-filter: none !important;
@@ -2634,32 +2818,10 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         pointer-events: auto;
     }
 
-    html.mui.mui-phonelayout.theme-dark .appfooter .dockedtabs {
-        margin: 0 12px calc(8px + env(safe-area-inset-bottom, 0px));
-        padding: 0 4px;
-        border-radius: 26px;
-        overflow: hidden;
-        background: rgb(32, 32, 36) !important;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 8px 24px rgba(0, 0, 0, .45);
-        -webkit-backdrop-filter: none !important;
-        backdrop-filter: none !important;
+    html.mui.mui-phonelayout.mui-tabbar-on .appfooter {
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
-    html.mui.mui-phonelayout.theme-dark .dockedtabs-tab-button {
-        padding-block: 6px !important;
-        font-size: 10px;
-        color: rgba(255, 255, 255, .55) !important;
-    }
-
-    html.mui.mui-phonelayout .dockedtabs-tab-button-icon {
-        font-size: 22px;
-    }
-
-    html.mui.mui-phonelayout.theme-dark .dockedtabs-tab-button.emby-tab-button-active {
-        color: #fff !important;
-    }
-
-    /* the mini player: a rounded, solid bar over the tab bar */
     html.mui.mui-phonelayout .appfooter .nowPlayingBar.mui-bar {
         margin: 0 12px 8px;
         overflow: hidden;
@@ -2758,7 +2920,6 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     }
 
     /* ---- the rest ---- */
-    /* the letter index keeps a gutter of its own along the right edge instead of covering the right-hand column */
     html.mui.mui-phonelayout .alphaPicker-fixed-right {
         right: max(2px, env(safe-area-inset-right)) !important;
         width: 24px;
@@ -2776,32 +2937,27 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         font-weight: 600;
     }
 
-    /* the library toolbar (play, shuffle, sort, filter): 36px circles */
     html.mui.mui-phonelayout .itemsViewSettingsContainer-button {
-        width: 36px;
-        height: 36px;
+        width: 34px;
+        height: 34px;
         padding: 0 !important;
         font-size: 18px;
     }
 
-    /* the library view settings (view, image size and a long list of fields) are a desktop tool */
     html.mui.mui-phonelayout .btnViewSettings {
         display: none !important;
     }
 
-    /* an album's disc headings start at the page edge, like the rows under them */
     html.mui.mui-phonelayout .trackList > .listGroupHeader {
         padding-inline-start: 16px;
     }
 
-    /* the full player's title menu (⋯) is a 29px button: its touch area grows to 44px around the same glyph */
     html.mui.mui-phonelayout .videoOsdParentTitleContainer .btnOsdMore-title {
         min-width: 44px;
         min-height: 44px;
         margin: -7.5px;
     }
 
-    /* the search field: a rounded field without Emby's thick accent outline */
     html.mui.mui-phonelayout.theme-dark .searchfields-txtSearch {
         height: 36px;
         box-sizing: border-box;

@@ -547,6 +547,7 @@
                 artPage = false;
                 root.classList.remove('mui-videoitem', 'mui-haslogo-page');
                 setPageBg(null);
+                if (isPhone()) phoneRoute(view, routeInfo(), true);
             }
             return;
         }
@@ -555,6 +556,7 @@
         view.__muiRouteUrl = detail.url;
         prevOsd = isOsd;
         hookEmby();
+        if (isPhone()) phoneRoute(view, r, back);
         var detail = r.path === 'item';
         if (detail && !restored && !isPhone()) {
             // Only video details share the preceding video's hero. A person/album card already identifies
@@ -720,6 +722,7 @@
         updatePageArt(view, r);
         updateSpotlights();
         shortVersionNames(view);
+        shortRowTitles(view);
         homeAlbumTitles(view);
         markLoaded(view);
         setTimeout(function () { markLoaded(view); }, 1500);
@@ -797,7 +800,7 @@
 
     // a tab switch: the new tab's content slides in from the side of the tab that was picked
     function onTabChange(e) {
-        setTimeout(function () { syncTabs(false); updateSpotlights(); updatePageArt(); }, 0);
+        setTimeout(function () { syncTabs(false); updateSpotlights(); updatePageArt(); syncTabBar(); }, 0);
         var d = e.detail || {}, bar = e.target, to = d.selectedTabIndex, from = d.previousIndex;
         if (!bar || !bar.classList || !bar.classList.contains('tabs-viewmenubar')) return;
         if (to == null || from == null || +from < 0 || +to === +from) return;
@@ -1047,6 +1050,7 @@
     function onViewBeforeHide(e) {
         var view = e.target;
         if (!view || !view.classList) return;
+        if (isPhone()) phoneLeave(view);
         if (view.__muiRelease) view.__muiRelease(true);
         if (view.__muiCancelTabEnter) view.__muiCancelTabEnter();
         stopTabSlide(view);
@@ -1853,6 +1857,7 @@
             if (token !== itemToken) return;
             // Scope the phone album header by item type, independently of Album Tint or available artwork.
             if (view) view.classList.toggle('mui-albumpage', item.Type === 'MusicAlbum');
+            if (view && isPhone()) phoneDetail(view, item);
             if (item.Type === 'MusicArtist') { clear(); artistPage(view, item, token); return; }
             if (!VIDEO_TYPES[item.Type]) { clear(); return; }
             var bd = backdropOf(item), logo = logoOf(item);
@@ -2576,6 +2581,16 @@
     }
     // Native home rows use the same titles as folder tabs. Their heading links identify the library;
     // album artists and albums in other libraries can share a name, so neither names nor artists scope this.
+    // phone rows show the library's own name, as Emby's iOS app does: Emby prefixes it with "最新" / "Latest" (the
+    // stylesheet puts 更多 at the end of the heading)
+    function shortRowTitles(scope) {
+        if (!isPhone() || !scope.querySelectorAll) return;
+        Array.prototype.forEach.call(scope.querySelectorAll('.sectionTitleTextButton .sectionTitle'), function (title) {
+            var text = title.textContent, short = text.replace(/^(最新|Latest)\s*/i, '');
+            if (short && short !== text) title.textContent = short;
+        });
+    }
+
     function homeAlbumTitles(scope) {
         var path = routeInfo().path;
         if (!scope || (path !== 'home' && path !== 'home.html') || !FOLDER_TABS.some(function (c) { return !!c.strip; })) return;
@@ -3058,6 +3073,219 @@
         lastInput = Date.now();
     }
 
+    // ---------- phones: after Emby's iOS app ----------
+    // Emby draws its own mobile pages; these add only what CSS can't: a tab bar along the bottom, a detail page that
+    // slides in over the page it was opened from, the detail page's colour taken from its artwork, a Play button
+    // that says where it resumes, and on a show the episode row as a picker for the Play button above it.
+
+    // the route as classes on html, set as a page shows (the stylesheet's per-page rules can't wait for data)
+    function phoneRoute(view, r, back) {
+        root.classList.toggle('mui-route-item', r.path === 'item');
+        root.classList.toggle('mui-route-home', r.path === 'home' || r.path === 'home.html');
+        syncTabBar(r);
+        pushIn(view, r, back);
+    }
+
+    // the tab bar: Home, Favorites, Search, Settings, on those pages only
+    var tabBar = null;
+    var TABS = [
+        ['home', 'home', '首页', 'Home', 'goHome'],
+        ['favorites', 'favorite', '收藏', 'Favorites', 'showFavorites'],
+        ['search', 'search', '搜索', 'Search', 'showSearch'],
+        ['settings', 'settings', '设置', 'Settings', 'showSettings']
+    ];
+    function tabOf(r) {
+        if (r.path === 'home' || r.path === 'home.html') {
+            var active = document.querySelector('.skinHeader .emby-tab-button-active');
+            return active && active.getAttribute('data-index') === '1' ? 'favorites' : 'home';
+        }
+        if (/^search/.test(r.path)) return 'search';
+        if (/^favorites/.test(r.path)) return 'favorites';
+        if (/^(mypreferences|settings)/.test(r.path)) return 'settings';
+        return null;
+    }
+    function syncTabBar(r) {
+        var current = isPhone() ? tabOf(r || routeInfo()) : null;
+        root.classList.toggle('mui-tabbar-on', !!current);
+        if (!current) return;
+        if (!tabBar) {
+            tabBar = el('nav', 'mui-tabbar');
+            TABS.forEach(function (t) {
+                var b = el('button', 'mui-tabbar-tab');
+                b.type = 'button';
+                b.setAttribute('data-tab', t[0]);
+                b.append(icon(t[1]), el('span', '', L(t[2], t[3])));
+                b.onclick = function () {
+                    if (t[0] === tabOf(routeInfo())) {
+                        var page = document.querySelector('.page.view:not(.hide)');
+                        var f = page && (page.querySelector(':scope > .tabContent.is-active') || page);
+                        if (f) f.scrollTo({ top: 0, behavior: 'smooth' });
+                        return;
+                    }
+                    window.require(['appRouter'], function (m) { var ar = m.default || m; if (ar[t[4]]) ar[t[4]](); });
+                };
+                tabBar.appendChild(b);
+            });
+            document.body.appendChild(tabBar);
+        }
+        Array.prototype.forEach.call(tabBar.children, function (b) {
+            b.classList.toggle('mui-tabbar-on', b.getAttribute('data-tab') === current);
+        });
+    }
+
+    // A detail page slides in from the right over the page it was opened from, which stays where it was underneath
+    // until the slide ends (Emby hides it at once). Going back shows the page at once: the system gesture moves it.
+    var lastLeft = null;
+    function phoneLeave(view) {
+        if (!view.classList.contains('page')) return;
+        var frame = view.querySelector(':scope > .tabContent.is-active') || view;
+        lastLeft = { view: view, frame: frame, y: frame.scrollTop, at: Date.now() };
+    }
+    function pushIn(view, r, back) {
+        var under = lastLeft;
+        lastLeft = null;
+        if (back || reduceMotion || r.path !== 'item' || !view.animate || !under || under.view === view ||
+            !under.view.isConnected || Date.now() - under.at > 1000) return;
+        under.view.classList.add('mui-under');
+        if (under.frame.scrollTop !== under.y) under.frame.scrollTop = under.y;
+        view.classList.add('mui-pushing');
+        var slide = view.animate([{ transform: 'translate3d(100%,0,0)' }, { transform: 'none' }],
+            { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        function done() {
+            under.view.classList.remove('mui-under');
+            view.classList.remove('mui-pushing');
+        }
+        slide.finished.then(done, done);
+    }
+
+    function phoneDetail(view, item) {
+        tintView(view);
+        var series = item.Type === 'Series';
+        view.classList.toggle('mui-series-sel', series);
+        if (series) seriesPicker(view, item);
+        else if (VIDEO_TYPES[item.Type] && item.Type !== 'Season' && item.Type !== 'BoxSet') playLabel(view, item);
+    }
+
+    // the page's colour: the lower half of its artwork, darkened under white text
+    function tintView(view) {
+        var tries = 0;
+        (function look() {
+            if (!view.isConnected) return;
+            var bd = view.querySelector('.itemBackdrop');
+            var m = bd && /url\(["']?([^"')]+)/.exec(bd.style.backgroundImage || '');
+            if (!m) { if (++tries < 12) setTimeout(look, 250); return; }
+            if (view.__muiTintSrc === m[1]) return;
+            view.__muiTintSrc = m[1];
+            var img = new Image();
+            img.onload = function () {
+                try {
+                    var c = document.createElement('canvas');
+                    c.width = 8; c.height = 8;
+                    var g = c.getContext('2d', { willReadFrequently: true });
+                    g.drawImage(img, 0, img.naturalHeight / 2, img.naturalWidth, img.naturalHeight / 2, 0, 0, 8, 8);
+                    var d = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0;
+                    for (var i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
+                    var k = .3 / (d.length / 4);
+                    view.style.setProperty('--mui-tint', 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')');
+                } catch (e) { }
+            };
+            img.src = m[1];
+        })();
+    }
+
+    // Play says where it resumes: 继续 16:04, or 播放
+    function playLabel(view, it) {
+        var b = view.querySelector('.mainDetailButtons > .btnResume:not(.hide), .mainDetailButtons > .btnPlay:not(.hide)');
+        if (!b) return;
+        var pos = it && it.UserData && it.UserData.PlaybackPositionTicks || 0;
+        var text = pos > 0 ? L('继续 ', 'Resume ') + clock(pos / 1e7) : L('播放', 'Play');
+        Array.prototype.forEach.call(b.querySelectorAll('span'), function (s) { if (s.textContent !== text) s.textContent = text; });
+    }
+
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    function episodeFacts(ep) {
+        var parts = [];
+        if (ep.RunTimeTicks) parts.push(L(Math.round(ep.RunTimeTicks / 6e8) + '分钟', Math.round(ep.RunTimeTicks / 6e8) + ' min'));
+        var d = ep.PremiereDate ? new Date(ep.PremiereDate) : null;
+        if (d && !isNaN(d)) parts.push(L(d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日', d.toLocaleDateString()));
+        if (ep.OfficialRating) parts.push(ep.OfficialRating);
+        var streams = ep.MediaStreams || (ep.MediaSources && ep.MediaSources[0] && ep.MediaSources[0].MediaStreams) || [];
+        var v = streams.find(function (s) { return s.Type === 'Video'; });
+        if (v && v.Height) parts.push((v.Width >= 3200 || v.Height >= 2000 ? '4K' : v.Height >= 1000 || v.Width >= 1800 ? '1080p' : v.Height >= 700 ? '720p' : v.Height + 'p') + ' ' + (v.VideoRange || 'SDR'));
+        return parts.join('   ');
+    }
+
+    // A show: the episode row picks which episode the Play button plays. The next episode to watch starts selected;
+    // a tap on another card selects it (its name and facts above, its outline in the row, Play or 继续 for it).
+    function seriesPicker(view, series) {
+        var a = api(), text = view.querySelector('.detailTextContainer'), name = text && text.querySelector('.detailNameContainer');
+        if (!a || !name) return;
+        var state = view.__muiSeries;
+        if (state && state.id === series.Id && state.line.isConnected) { if (state.selected) state.show(state.selected); return; }
+        Array.prototype.forEach.call(text.querySelectorAll('.mui-ep-line, .mui-ep-facts, .mui-ep-genres'), function (n) { n.remove(); });
+        state = view.__muiSeries = { id: series.Id, selected: null, line: el('div', 'mui-ep-line'), facts: el('div', 'mui-ep-facts') };
+        name.after(state.line, state.facts, el('div', 'mui-ep-genres', (series.Genres || []).slice(0, 4).join('  ')));
+        function cards() { return view.querySelectorAll('.seriesItemsSection .itemsContainer > .card'); }
+        function episodeOf(card) { var it = cardItem(card); return it && it.Type === 'Episode' ? it : null; }
+        state.episodeOf = episodeOf;
+        state.mark = function () {
+            Array.prototype.forEach.call(cards(), function (c) {
+                var it = episodeOf(c);
+                c.classList.toggle('mui-ep-on', !!(it && state.selected && it.Id === state.selected.Id));
+            });
+        };
+        state.show = function (ep) {
+            state.selected = ep;
+            state.line.textContent = [ep.ParentIndexNumber != null ? L('第' + ep.ParentIndexNumber + '季', 'S' + ep.ParentIndexNumber) : '',
+                ep.IndexNumber != null ? L('第' + pad2(ep.IndexNumber) + '集', 'E' + pad2(ep.IndexNumber)) : '', ep.Name || ''].filter(Boolean).join(' · ');
+            state.facts.textContent = episodeFacts(ep);
+            playLabel(view, ep);
+            state.mark();
+            // the full episode (runtime, date, rating, picture) and its current resume point
+            a.getItem(a.getCurrentUserId(), ep.Id).then(function (full) {
+                if (!state.selected || state.selected.Id !== full.Id || view.__muiSeries !== state) return;
+                state.selected = full;
+                state.facts.textContent = episodeFacts(full);
+                playLabel(view, full);
+            }, function () { });
+        };
+        a.getNextUpEpisodes({ SeriesId: series.Id, UserId: a.getCurrentUserId(), Limit: 1 }).then(function (r) {
+            if (view.__muiSeries !== state || state.selected) return;
+            var ep = r && r.Items && r.Items[0];
+            if (!ep) { var first = cards()[0]; ep = first && episodeOf(first); }
+            if (ep) state.show(ep);
+        }, function () { });
+        if (view.__muiSeriesBound) return;
+        view.__muiSeriesBound = true;
+        view.addEventListener('click', function (e) {
+            var st = view.__muiSeries;
+            if (!st || !isPhone() || !view.classList.contains('mui-series-sel') || e.defaultPrevented || !e.target.closest) return;
+            var card = e.target.closest('.seriesItemsSection .itemsContainer > .card');
+            if (card) {
+                if (e.target.closest('.cardOverlayButton, .cardOverlayFab-primary, [data-action="menu"]')) return;
+                var it = st.episodeOf(card);
+                if (!it) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                st.show(it);
+                return;
+            }
+            var play = e.target.closest('.mainDetailButtons > .btnResume, .mainDetailButtons > .btnPlay');
+            if (play && st.selected && pm) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                pm.play({ items: [st.selected], startPositionTicks: st.selected.UserData && st.selected.UserData.PlaybackPositionTicks || 0 });
+            }
+        }, true);
+        // Emby recycles the row's cards as it scrolls: the outline follows the episode, not the card
+        var queued = false;
+        view.addEventListener('scroll', function () {
+            if (queued || !view.__muiSeries || !view.__muiSeries.selected) return;
+            queued = true;
+            requestAnimationFrame(function () { queued = false; if (view.__muiSeries) view.__muiSeries.mark(); });
+        }, { capture: true, passive: true });
+    }
+
     // ---------- start ----------
 
     function start() {
@@ -3086,6 +3314,7 @@
             var onPhoneWidthChange = function () {
                 updateSpotlights();
                 updatePageArt();
+                syncTabBar();
             };
             if (phoneQuery.addEventListener) phoneQuery.addEventListener('change', onPhoneWidthChange);
             else if (phoneQuery.addListener) phoneQuery.addListener(onPhoneWidthChange);
@@ -3136,7 +3365,7 @@
                             var sheet = n.classList.contains('actionSheet') ? n : n.firstElementChild && n.querySelector('.actionSheet');
                             if (sheet) alignSelectMenu(sheet);
                         }
-                        if (n.classList.contains('verticalSection') || n.querySelector('.verticalSection')) homeAlbumTitles(n);
+                        if (n.classList.contains('verticalSection') || n.querySelector('.verticalSection')) { shortRowTitles(n); homeAlbumTitles(n); }
                         if (isCardImage(n)) { checkImg(n); return; }
                         var cl = n.classList;
                         if (cl.contains('nowPlayingBar') || cl.contains('nowPlayingBarTop')) arrangeBar(n.closest('.nowPlayingBar'));
