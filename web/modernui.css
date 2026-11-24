@@ -2257,6 +2257,11 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         transform: none !important;
     }
 
+    /* (and hides the buttons in it once it has slid away) */
+    html.mui.mui-phonelayout .skinHeader.headroom-hidden:not(.videoOsdHeader) > * {
+        visibility: visible !important;
+    }
+
     html.mui.mui-phonelayout.theme-dark .skinHeader:not(.videoOsdHeader) {
         background-color: rgba(10, 10, 12, .84) !important;
         -webkit-backdrop-filter: none !important;
