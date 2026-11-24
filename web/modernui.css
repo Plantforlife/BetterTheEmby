@@ -2240,62 +2240,6 @@ html.mui.theme-dark .mainDrawer:not(.drawer-docked) {
 .mui-phone-video-head, .mui-phone-episodes { display: none; }
 .skinHeader .mui-phone-header-more { display: none; }
 
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-group(root) { animation: none; }
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-image-pair(root) { isolation: auto; }
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-old(root),
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-new(root) {
-    animation: var(--mui-route-keyframes) var(--mui-route-duration) cubic-bezier(.22,.75,.22,1) both;
-    mix-blend-mode: normal;
-}
-html.mui-phone-push { --mui-route-duration: 300ms; }
-html.mui-phone-pop { --mui-route-duration: 280ms; }
-html.mui-phone-push::view-transition-old(root) { --mui-route-keyframes: mui-route-under-push; }
-html.mui-phone-push::view-transition-new(root) { --mui-route-keyframes: mui-route-push; }
-html.mui-phone-pop::view-transition-old(root) { --mui-route-keyframes: mui-route-pop; z-index: 1; }
-html.mui-phone-pop::view-transition-new(root) { --mui-route-keyframes: mui-route-under-pop; }
-@keyframes mui-route-push { from { transform: translateX(100%); } to { transform: translateX(0); } }
-@keyframes mui-route-pop { from { transform: translateX(0); } to { transform: translateX(100%); } }
-@keyframes mui-route-under-push { from { transform: translateX(0); } to { transform: translateX(-30%); } }
-@keyframes mui-route-under-pop { from { transform: translateX(-30%); } to { transform: translateX(0); } }
-
-/* While pages slide, the header's controls and the mini player keep their place as pictures the browser takes of
-   them (they are named for the transition). Safari and Chromium drew a backdrop filter in those pictures as a square
-   block, its radius ignored, and the tab track's lingered as a blurred block over the new page. While pages slide they
-   have no backdrop filter; the header controls take a denser tint of the same glass instead (--mui-lg-still). */
-html.mui-phonelayout:is(.mui-phone-push, .mui-phone-pop) .skinHeader:not(.videoOsdHeader) :is(.headerBackButton, .headerMenuButton, .headerRight > .headerButton, .emby-tabs-slider) {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    background: var(--mui-lg-still, rgba(52, 52, 56, .62)) !important;
-}
-html.mui-phonelayout:is(.mui-phone-push, .mui-phone-pop) .appfooter .nowPlayingBar.mui-bar {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-}
-
-/* Header parts that change size between pages (the right group holds three buttons on most pages and two on video
-   details; the title; the tabs) were stretched with their group as it morphed from one size to the other, so the
-   group visibly scaled on the way into a show and back. The pictures keep their own size and only crossfade: the
-   group pinned to its right end, the title to its left, the tabs to their middle. */
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-old(mui-header-right),
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-new(mui-header-right) {
-    inset-inline: auto 0;
-    inline-size: auto;
-    block-size: auto;
-}
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-old(mui-header-title),
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-new(mui-header-title) {
-    inset-inline: 0 auto;
-    inline-size: auto;
-    block-size: auto;
-}
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-old(mui-header-tabs),
-html:is(.mui-phone-push, .mui-phone-pop)::view-transition-new(mui-header-tabs) {
-    inset-inline: 50% auto;
-    inline-size: auto;
-    block-size: auto;
-    translate: -50% 0;
-}
-
 .albumtint-phone-head, .albumtint-phone-modes, .albumtint-phone-queuehead { display: none; }
 
 @media (max-width: 40em) {
@@ -3797,8 +3741,6 @@ html.mui .nowPlayingBar.mui-bar .nowPlayingBarPositionContainer .emby-slider-bac
         --mui-lg-panel: rgba(30, 30, 34, .76);
         --mui-lg-panel-filter: blur(30px) saturate(180%);
         --mui-lg-panel-edge: inset 0 0 0 1px rgba(255, 255, 255, .09), 0 28px 70px -16px rgba(0, 0, 0, .7);
-        /* the header's circles while pages slide, without their backdrop filter (see the route transitions) */
-        --mui-lg-still: rgba(28, 28, 30, .82);
         --mui-panel-radius: 14px;
         /* the header's ink: its glyphs and title, and their shadows */
         --mui-ink: #fff;
@@ -3814,7 +3756,6 @@ html.mui .nowPlayingBar.mui-bar .nowPlayingBarPositionContainer .emby-slider-bac
         --mui-ink-shadow: none;
         --mui-ink-text-shadow: none;
         --mui-press: rgba(0, 0, 0, .07);
-        --mui-lg-still: rgba(255, 255, 255, .8);
         --mui-lg-fill: linear-gradient(rgba(255, 255, 255, .62), rgba(255, 255, 255, .62));
         --mui-lg-edge: inset 0 0 0 1px rgba(0, 0, 0, .08), 0 3px 9px rgba(0, 0, 0, .14);
     }
@@ -3838,16 +3779,9 @@ html.mui .nowPlayingBar.mui-bar .nowPlayingBarPositionContainer .emby-slider-bac
         background: var(--mui-press, rgba(255, 255, 255, .18)) !important;
     }
 
-    /* Emby names the header for view transitions (it stays put while pages change). A named element is a backdrop
-       root, so the glass inside the header saw only the empty header: it was merely translucent, with nothing behind
-       it to blur. The name moves to the header's parts, each of them glass or text, which stay put just the same
-       while their own backdrop filters see the page. */
+    /* Emby names the header for view transitions. A named element is a backdrop root, so the circles inside the
+       header saw only the empty header: merely translucent, with nothing behind them to blur. */
     html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) { view-transition-name: none !important; }
-    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .headerBackButton { view-transition-name: mui-header-back; }
-    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .headerMenuButton { view-transition-name: mui-header-menu; }
-    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .pageTitle { view-transition-name: mui-header-title; }
-    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .headerRight { view-transition-name: mui-header-right; }
-    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .emby-tabs-slider { view-transition-name: mui-header-tabs; }
 
     /* tabs (Home / Favorites, a library's views): one frosted track, the selected tab a lighter pill in it */
     /* The track (40 tall with its rim and shadow) is taller than Emby's tab row, which clipped its top and bottom
@@ -4211,6 +4145,10 @@ html.mui .nowPlayingBar.mui-bar .nowPlayingBarPositionContainer .emby-slider-bac
         box-shadow: var(--mui-lg-edge);
         font-size: 17px;
     }
+
+    /* card pictures only fade in: the desktop's slight zoom as they settle moved every card of a page at once */
+    html.mui.mui-phonelayout img.cardImage { transition: opacity .3s ease; }
+    html.mui.mui-phonelayout .itemsContainer > .card img.cardImage:not(.mui-ld) { transform: none; }
 
     /* row and section headings at one size (Emby's em-based size came out at 21.6px) */
     html.mui.mui-phonelayout .sectionTitle-cards {

@@ -59,8 +59,8 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 > Work in progress: usable, but unfinished (see the note at the top).
 
 - Phone episode cards keep their width while scrolling. Tap a later episode to highlight it immediately and glide it to the center.
-- Video details keep Back, Search and More in the floating header. The episode strip stays in place when the synopsis changes length, and a blue border marks the selected episode. Drag the library letter index to choose a letter. Album playback actions sit together in one row.
-- Phone media pages slide in from the right and slide out to the right on Back, across libraries and item types. In series details, the artwork shrinks and fades from the top as you scroll, while the logo and playback controls move with the content at their original size.
+- Video details keep Back, Search and More in the floating header. The episode strip stays in place when the synopsis changes length, and a white outline marks the selected episode. Drag the library letter index to choose a letter. Album playback actions sit together in one row.
+- Phone pages fade in when they open and show at once when you go back, so taps and back swipes never wait for an animation. In series details, the artwork shrinks and fades from the top as you scroll, while the logo and playback controls move with the content at their original size.
 - Phone home banners reserve a fixed space for the title and logo. If a logo loads during a swipe, it fades in once the slide settles.
 
 - **External player on Android** (off by default): videos open in REX Player, mpv or another player installed on the phone, in the version you picked and from where Emby would have started, while the web client keeps its look. Add the web client to the home screen in Chrome to use it like an app.
@@ -68,11 +68,11 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 - Compact episode details keep the episode strip near the first screen. Tap a truncated description to read it in full. Safari uses its native track picker, while other browsers show an anchored menu.
 
-- Phone shows open to the episode strip with the first regular episode selected. Use the season menu to switch seasons or open specials in the same page. The blue outline slides to the newly selected episode. Shuffle and repeat appear with the music queue.
+- Phone shows open to the episode strip with the first regular episode selected. Use the season menu to switch seasons or open specials in the same page. The outline slides to the newly selected episode. Shuffle and repeat appear with the music queue.
 - Long phone synopses open in a reader. Browser Back closes it and returns to the same place on the episode page.
 
 - Album details show a larger cover on the left and the title, artist and metadata on the right, with full-width playback controls underneath. Long text wraps naturally.
-- No tab bar along the bottom; search in the top right; albums three to a row; header controls, tabs and detail buttons are frosted glass like the desktop's (or iOS 26 style liquid glass, an option on the settings page), turning light with dark glyphs over a bright picture, and settings pages keep Emby's light look; a library with many tabs scrolls them sideways.
+- The desktop's look on phones: the header's buttons are separate dark frosted circles, the round buttons of details are the desktop's (with their names under them), the Play button is white on every video page, and settings pages keep Emby's light look. No tab bar along the bottom; search in the top right; albums three to a row; a library with many tabs scrolls them sideways.
 - Smaller lyrics and translations fit whole phrases on the full-screen player.
 - Other phone pages use a short fade.
 - Pages scroll as a whole, like an ordinary site: Safari's toolbar shrinks away as you scroll, the page goes on under the status bar and the toolbar, and a tap on the status bar goes back to the top. Each page and tab keeps its place when you come back to it.

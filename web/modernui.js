@@ -182,7 +182,6 @@
         patchLibraryTabs();
         if (SETTINGS.phoneLayout !== false && window.Emby && typeof Emby.importModule === 'function') {
             patchScroller().then(function (ok) { docReady = !!ok; syncDocScroll(); }, function (e) { console.warn('[ModernUI] scroller', e); });
-            patchPhoneRouteMotion();
             patchPhoneMenus();
         }
         window.require(['playbackManager', 'events'], function (p, ev) {
@@ -542,135 +541,16 @@
 
     // ---------- page transitions ----------
 
-    var phoneRouteMotion = null, nativeRouteMotion = false, lastPhoneCard = null;
+    // A phone page doesn't slide in over a snapshot of the last one (View Transitions): the browser stopped drawing
+    // the whole page until Emby had built the next one, which made every tap and every back swipe stall, and a back
+    // swipe that the browser animates itself ran into it. The new page fades in on its own (onViewShow).
+    // A second tap on the same card while its page is still coming is ignored.
+    var lastPhoneCard = null;
     function ignorePhoneCard(id) {
         var now = performance.now();
-        if (phoneRouteMotion || lastPhoneCard && lastPhoneCard.id === id && now < lastPhoneCard.until) return true;
+        if (lastPhoneCard && lastPhoneCard.id === id && now < lastPhoneCard.until) return true;
         lastPhoneCard = { id: id, until: now + 850 };
         return false;
-    }
-    function isMediaRoute(url) {
-        var match = /(?:^|[!/])([^/?#!]+)(?:\?[^#]*)?$/i.exec(url || '');
-        var path = match && match[1].toLowerCase().replace(/\.html$/, '');
-        return /^(home|item|search)$/.test(path) || LIBRARY_PATHS.test(path);
-    }
-    function patchPhoneRouteMotion() {
-        if (!document.startViewTransition || reduceMotion) return;
-        Emby.importModule('./modules/viewmanager/viewmanager.js').then(function (module) {
-            var manager = module.default || module;
-            if (manager.__muiPhoneRoutes) return;
-            manager.__muiPhoneRoutes = true;
-            if (window.navigation) window.navigation.addEventListener('navigate', function (event) {
-                nativeRouteMotion = !!event.hasUAVisualTransition;
-            });
-            // Emby has loaded the template before loadView and looks for a cached view before that.
-            ['loadView', 'tryRestoreView'].forEach(function (method) {
-                var original = manager[method];
-                if (typeof original !== 'function') return;
-                manager[method] = function (options, signal) {
-                    var from = this.currentViewInfo(), args = arguments, self = this;
-                    function run() { return original.apply(self, args); }
-                    if (!docScroll || document.hidden || nativeRouteMotion || signal && signal.aborted ||
-                        !from || !from.view || !options.params || options.params.asDialog === 'true' ||
-                        options.isPluginPage || from.params && from.params.asDialog === 'true' || from.url === options.url ||
-                        !isMediaRoute(from.url) || !isMediaRoute(options.url)) return run();
-                    if (method === 'tryRestoreView' && !Array.from(document.querySelectorAll('.page.view')).some(function (view) {
-                        return view.__muiRouteUrl === options.url && view.allowRestore !== false;
-                    })) return run();
-                    if (phoneRouteMotion) {
-                        if (phoneRouteMotion.url === options.url && !phoneRouteMotion.signal?.aborted) {
-                            return phoneRouteMotion.result;
-                        }
-                        phoneRouteMotion.stop();
-                    }
-                    return phoneRouteSlide(run, options, signal);
-                };
-            });
-        }).catch(function () { /* Emby's own navigation is the fallback. */ });
-    }
-
-    // WebKit shows the captured old page from the top of the document while it waits for the new one, and a page
-    // scrolled down showed its top (with blank rows it had never drawn) for a moment before sliding away. So while the
-    // transition captures it, the old page is held where it is seen by an offset (top, which unlike a transform leaves
-    // its fixed parts such as the letter index where they are), with the document at its top;
-    // it gets its scroll position back once it is hidden, or right away if it stays. Meanwhile scrolling is not
-    // passed on to Emby (its grids would redraw for the top of the page), and scroll-driven animations (the phone
-    // detail artwork) keep the state they had.
-    var frozenPage = null;
-    function freezePage() {
-        var frame = pageFrame(), y = docY();
-        if (!frame || y < 1) return null;
-        var view = frame.closest('.page') || frame;
-        var anims = view.getAnimations ? view.getAnimations({ subtree: true }).filter(function (a) {
-            return window.ScrollTimeline && a.timeline instanceof window.ScrollTimeline;
-        }) : [];
-        anims.forEach(function (a) { try { a.pause(); } catch (e) { } });
-        frozenPage = { frame: frame, view: view, y: y, anims: anims };
-        frame.__muiDocY = y;
-        frame.style.setProperty('top', (-y) + 'px', 'important');
-        docScrollTo(0);
-        return frozenPage;
-    }
-    function thawPage(f) {
-        if (!f || frozenPage !== f) return;
-        frozenPage = null;
-        f.frame.style.removeProperty('top');
-        var shown = f.view.isConnected && !f.view.classList.contains('hide') &&
-            f.view === document.querySelector('.page.view:not(.hide):not(.dialog)');
-        if (shown) docScrollTo(f.y);
-        f.anims.forEach(function (a) { try { a.play(); } catch (e) { } });
-    }
-    function phoneRouteSlide(run, options, signal) {
-        var back = !!options.isBack, mode = back ? 'mui-phone-pop' : 'mui-phone-push';
-        var current = { stop: stop, url: options.url, signal: signal }, transition, result, timer, frozen;
-        function cleanup() {
-            clearTimeout(timer);
-            thawPage(frozen);
-            if (signal) signal.removeEventListener('abort', stop);
-            if (phoneRouteMotion !== current) return;
-            phoneRouteMotion = null;
-            root.classList.remove(mode);
-        }
-        function stop() {
-            transition.skipTransition();
-            cleanup();
-        }
-        root.classList.add(mode);
-        frozen = freezePage();
-        transition = document.startViewTransition(async function () {
-            try {
-                // A skipped snapshot still invokes its callback. An aborted route must not mount a view.
-                if (signal) signal.throwIfAborted();
-                result = await run();
-                // the old page is hidden now (or stayed): it can have its scroll position back
-                thawPage(frozen);
-                if (phoneRouteMotion !== current) return;
-                var view = result && result.classList ? result : document.querySelector('.page.view:not(.hide):not(.dialog)');
-                if (!view) return;
-                if (options.isBack || routeInfo().path !== 'item') return;
-                // Capture once the title exists. Artwork and secondary lists can load during the slide.
-                var until = performance.now() + 72;
-                await new Promise(function (resolve) {
-                    (function check() {
-                        var title = view.querySelector('.mui-phone-video-title, .detailTextContainer .itemName-primary');
-                        if (phoneRouteMotion !== current || !view.isConnected ||
-                            title && title.textContent.trim() || performance.now() >= until) resolve();
-                        // Chromium may suspend animation frames until the update callback completes.
-                        else setTimeout(check, 24);
-                    })();
-                });
-            } catch (error) {
-                stop();
-                throw error;
-            }
-        });
-        phoneRouteMotion = current;
-        timer = setTimeout(stop, 850);
-        if (signal) signal.addEventListener('abort', stop, { once: true });
-        transition.ready.then(function () { clearTimeout(timer); }, cleanup);
-        transition.finished.then(cleanup, cleanup);
-        current.result = transition.updateCallbackDone.then(function () { return result; });
-        return current.result;
     }
 
     var prevOsd = false, firstView = true, choreo = null;
@@ -681,7 +561,6 @@
         if (docScroll && view.classList.contains('page')) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
         if (view.classList.contains('page')) {
             markScrolled();
-            inkForPage(view);
         }
         // dashboard pages (settings, plugins) aren't views: they get no art, and the last page's goes
         if (!view.classList.contains('view')) {
@@ -715,7 +594,7 @@
         // Album Tint animates the way into and out of the music player
         var albumTint = window.AlbumTint && (isOsd || wasOsd) && playingAudio(), entrance = [];
         if (!albumTint && !isOsd && isPhone()) {
-            if (!phoneRouteMotion && !nativeRouteMotion && !restored && !(r.path === 'item' && view.__muiPhoneVideo)) {
+            if (!restored && !(r.path === 'item' && view.__muiPhoneVideo)) {
                 var surface = r.path === 'item' && view.querySelector('.itemMainScrollSlider') || view;
                 var slideIn = detail && (!entryType || /^(Season|Episode)$/.test(entryType));
                 var entry = slideIn ? slide(surface, 36, 300) : rise(surface, 0, 0, firstView ? 260 : 200);
@@ -754,8 +633,7 @@
             if (!ready && choreo && choreo.view === view) choreo = null;
             checkChoreo();
         });
-        if (phoneRouteMotion) afterShow(view, r);
-        else setTimeout(function () { afterShow(view, r); }, 0);
+        setTimeout(function () { afterShow(view, r); }, 0);
     }
 
     // A page Emby is still filling in moves under its own fade: its tabs come a frame later, a detail page's facts
@@ -782,7 +660,8 @@
         holding++;
         view.__muiHold = true;
         view.__muiRelease = release;
-        cap = setTimeout(release, r.path === 'item' ? 1200 : HOLD_MS);
+        // phones: a detail page shows after at most 600ms, its artwork fading in by itself when it comes
+        cap = setTimeout(release, r.path === 'item' ? (isPhone() ? 600 : 1200) : HOLD_MS);
         (function frame(now) {
             if (over) return;
             if (!view.isConnected || view.classList.contains('hide')) { release(true); return; }
@@ -802,7 +681,7 @@
             var name = view.querySelector('.detailTextContainer .itemName-primary');
             var type = view.controller && view.controller.currentItem && view.controller.currentItem.Type;
             if (isPhone() && VIDEO_TYPES[type] && !view.__muiPhoneVideo) return false;
-            if (view.__muiPhoneVideo && (view.__muiPhoneVideo.waitingForRail || view.__muiPhoneVideo.waitingForArt)) return false;
+            if (view.__muiPhoneVideo && view.__muiPhoneVideo.waitingForRail) return false;
             return !!(name && name.textContent.trim());
         }
         if (view.classList.contains('withTabs')) {
@@ -1906,88 +1785,6 @@
         } catch (e) { return 1; }
     }
 
-    // ---------- phones: the header's ink over a bright picture ----------
-    // iOS glass turns light with dark glyphs over light content. The phone header does the same, one side at a time,
-    // while a bright picture lies under it: the artwork at the top of a video's details or the backdrop Emby shows at
-    // the top of other details (an artist's). Each side (the back button; the capsule) is judged from the part of the
-    // picture under it, and stays dark until the page has scrolled the picture away from under it.
-    var inkNow = null, inkToken = 0;
-    function inkSides() {
-        var h = document.querySelector('.skinHeader:not(.videoOsdHeader)');
-        if (!h) return [];
-        var left = h.querySelector('.headerLeft');
-        return [
-            { el: left, probe: left && left.querySelector('.headerBackButton:not(.hide), .headerMenuButton:not(.hide)') },
-            { el: h.querySelector('.headerRight'), probe: h.querySelector('.headerRight') }
-        ];
-    }
-    // the picture img shown like background-size: cover in box (a screen rect), with its focus fy (0 top .. 1 bottom)
-    // and at brightness dim; clearAt(luma) is the document scroll position past which a side no longer covers it
-    function measureInk(view, img, box, fy, dim, clearAt) {
-        var nw = img.naturalWidth, nh = img.naturalHeight;
-        if (!nw || !nh || !box.width || !box.height) return null;
-        var k = .125, w = Math.max(1, Math.round(box.width * k)), h = Math.max(1, Math.round(box.height * k));
-        var s = Math.max(box.width / nw, box.height / nh) * k, g;
-        try {
-            var c = document.createElement('canvas');
-            c.width = w; c.height = h;
-            g = c.getContext('2d', { willReadFrequently: true });
-            g.drawImage(img, (w - nw * s) / 2, (h - nh * s) * fy, nw * s, nh * s);
-        } catch (e) { return null; }
-        // where the picture's top is with the page at its top (the header doesn't scroll, the picture does)
-        var top = box.top + docY();
-        var until = inkSides().map(function (side) {
-            var r = side.probe && side.probe.getBoundingClientRect();
-            if (!r || !r.width) return -1;
-            var x0 = Math.max(0, Math.floor((r.left - box.left) * k)), x1 = Math.min(w, Math.ceil((r.right - box.left) * k));
-            var y0 = Math.max(0, Math.floor((r.top - top) * k)), y1 = Math.min(h, Math.ceil((r.bottom - top) * k));
-            if (x1 <= x0 || y1 <= y0) return -1;
-            try {
-                var d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data, sum = 0;
-                for (var i = 0; i < d.length; i += 4) sum += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2];
-                var luma = sum / (d.length / 4) / 255 * dim;
-                return luma > .55 ? clearAt(luma) : -1;
-            } catch (e) { return -1; }
-        });
-        return { view: view, until: until };
-    }
-    function updateInk() {
-        var y = docY(), on = inkNow && isPhone() && inkNow.view.isConnected && !inkNow.view.classList.contains('hide');
-        inkSides().forEach(function (side, i) {
-            var dark = !!on && y < inkNow.until[i];
-            if (side.el && side.el.classList.contains('mui-ink-dark') !== dark) side.el.classList.toggle('mui-ink-dark', dark);
-        });
-    }
-    function setInk(v) {
-        inkNow = v;
-        updateInk();
-    }
-    // a page that shows: the ink it had, or (on details other than a video's) its backdrop's once that has loaded
-    function inkForPage(view) {
-        var token = ++inkToken;
-        setInk(view.__muiInk || null);
-        if (view.__muiInk || !isPhone() || !view.classList.contains('view') || routeInfo().path !== 'item') return;
-        var tries = 0;
-        (function look() {
-            if (token !== inkToken || view.__muiPhoneVideo) return;
-            var bd = view.querySelector('.itemBackdrop'), cs = bd && getComputedStyle(bd);
-            var m = cs && bd.offsetHeight && /url\(["']?([^"')]+)/.exec(cs.backgroundImage);
-            if (!m) { if (++tries < 6) setTimeout(look, 300 * tries); return; }
-            var img = new Image();
-            img.onload = function () {
-                if (token !== inkToken) return;
-                var box = bd.getBoundingClientRect(), top = box.top + docY();
-                var fy = /(^|\s)(top|0%)$/.test(cs.backgroundPositionY) ? 0 : /bottom|100%/.test(cs.backgroundPositionY) ? 1 : .5;
-                // the backdrop scrolls with the page and fades into it over its lower part
-                var v = measureInk(view, img, box, fy, 1, function () { return top + box.height * .6 - 40; });
-                if (!v) return;
-                view.__muiInk = v;
-                setInk(v);
-            };
-            img.src = m[1];
-        })();
-    }
-
     function backdropOf(item) {
         if (item.BackdropImageTags && item.BackdropImageTags.length) return { id: item.Id, tag: item.BackdropImageTags[0] };
         if (item.ParentBackdropItemId && item.ParentBackdropImageTags && item.ParentBackdropImageTags.length) return { id: item.ParentBackdropItemId, tag: item.ParentBackdropImageTags[0] };
@@ -2422,17 +2219,6 @@
                 currentArt = url;
                 barArt = { img: img, dim: seriesDetail ? .9 : .78, active: active };
                 barColour(img);
-                // The header's ink over the artwork. The art holds still under the header after 64px and dims away
-                // (mui-art-dim in modernui.css: to .45 at 64% of 64px + 55vw); a side is clear once the part under it
-                // shows darker than .5. Without the scroll timeline the art scrolls away with the page instead.
-                var box = art.getBoundingClientRect(), artTop = box.top + docY();
-                var ink = measureInk(view, img, box, .24, barArt.dim, function (l) {
-                    return Math.min(64 + Math.max(0, 1 - .5 / l) * .64 * innerWidth, artTop + box.height * .7);
-                });
-                if (ink) {
-                    view.__muiInk = ink;
-                    if (active()) setInk(ink);
-                }
                 var old = art.lastElementChild;
                 art.appendChild(img);
                 panel.classList.add('mui-phone-video-hasart');
@@ -4163,7 +3949,7 @@
         y = Math.max(0, Math.round(y || 0));
         try { docEl.scrollTo({ top: y, behavior: behavior || 'instant' }); } catch (e) { docEl.scrollTop = y; }
     }
-    function docSave(frame) { if (frame) frame.__muiDocY = frozenPage && frozenPage.frame === frame ? frozenPage.y : docY(); }
+    function docSave(frame) { if (frame) frame.__muiDocY = docY(); }
     function docRestore(frame) { docScrollTo(frame && frame.__muiDocY || 0); }
     // what scrolls a page: the page itself, or its active tab (one of Emby's or one of ours)
     function pageFrame(page) {
@@ -4211,9 +3997,8 @@
         if (root.classList.contains('mui-scrolled') !== s) root.classList.toggle('mui-scrolled', s);
     }
     function onDocScroll() {
-        if (!docScroll || frozenPage) return;
+        if (!docScroll) return;
         markScrolled();
-        if (inkNow) updateInk();
         var f = pageFrame();
         if (f) {
             f.dispatchEvent(new Event('scroll'));

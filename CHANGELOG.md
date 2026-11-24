@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.0.3.8 on the test server)
+## Unreleased (1.0.3.12 on the test server)
 
 - Android: videos can play in an external player, REX Player by default. New settings **External player on Android** (off by default) and **Package of the external player** (`xyz.mpv.rex`; empty lets Android ask). With it on, in an Android browser or the web client added to the home screen, every way of playing a video (play and resume buttons, episode and Continue Watching cards, the phone layout's buttons, the context menu) opens the file itself in that player, not transcoded, in the chosen version, with its title and from where Emby would have started. Music, Live TV, remote files and casting stay with Emby.
 - Android browsers showing the desktop site (Edge on Android, whose user agent then reads "X11; Linux x86_64") count as Android too, by a touch screen as the main pointer; they played videos in the browser.
@@ -9,6 +9,10 @@
 - Touch screens: the video player's play and skip buttons in the middle of the screen no longer jump down while the controls hide or come back (paused videos included).
 - The automatic reload also notices an update that only changes styles (a new modernui.css) or Album Tint.
 - New setting **Open in button** (off by default): the detail page of a video, series or season gets a button listing the players this device has links for (PotPlayer on Windows; IINA on a Mac; Infuse on Apple devices; REX Player, mpv and MX Player on Android; VLC, nPlayer, Stellar Player, DanDanPlay and others), plus copying the stream URL. It opens the file itself in the picked version with the picked external subtitle and the resume position. The player list is adapted from embyLaunchPotplayer (MIT, bpking1 and chen3861229).
+- Phones take the desktop's look: the header's buttons are separate dark frosted circles (no capsule, no light along the top, no colour taken up from the picture under them), the round buttons of details are the desktop's clear ones with their names under them, the Play button is white on every video page, and 更多, the season heading and the chosen episode are white or grey instead of blue. Menus open like the desktop's, without a spring.
+- The **Liquid glass** option is gone, with its refraction and springs.
+- Phones: one 16px page edge, rows 32px apart with their heading 12px over the cards, grids with 16px between rows, headings at 22px, a quieter background wash, and card pictures that only fade in.
+- Phones: pages no longer slide over a snapshot of the last page. The browser stopped drawing until the next page was built, so taps and back swipes stalled, and after a back swipe the page could stop responding. A page now fades in, a detail page shows after at most 600ms (its artwork fades in when it comes), and a page you go back to shows at once.
 
 ## 1.0.2.1 — 2026-11-07
 
