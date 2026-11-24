@@ -2237,7 +2237,9 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
    Emby draws a page once, so nothing pops in or is swapped after it shows. Nothing moves with the scroll, and
    nothing that scrolls sits under a backdrop filter (each one costs the GPU a copy and a blur every frame).
    Album Tint's phone layout of the music player follows this block. */
-.mui-tabbar, .mui-pd, .mui-header-more, .mui-header-fav, .mui-header-top, .mui-header-play, .mui-works, .mui-stills, .mui-sheet { display: none; }
+.mui-tabbar, .mui-pd, .mui-works, .mui-stills, .mui-sheet { display: none; }
+/* (Emby's header styles give buttons a display of their own) */
+.mui-header-more, .mui-header-fav, .mui-header-top, .mui-header-play { display: none !important; }
 
 @media (max-width: 40em) {
     html.mui.mui-phonelayout {
@@ -3179,7 +3181,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     html.mui.mui-phonelayout:is(.mui-route-item, .mui-route-lib) .skinHeader:not(.videoOsdHeader) .mui-header-more,
     html.mui.mui-phonelayout.mui-route-item.mui-route-season .skinHeader:not(.videoOsdHeader) .mui-header-top,
     html.mui.mui-phonelayout.mui-route-item.mui-route-person .skinHeader:not(.videoOsdHeader) .mui-header-fav {
-        display: inline-flex;
+        display: inline-flex !important;
     }
 
     /* a season has only ↑ there, a person ♡ and ⋯ */
@@ -3194,7 +3196,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
 
     /* ---- details: once Play has scrolled under the header, a small copy of it there, on the page's tint ---- */
     html.mui.mui-phonelayout .mui-header-play {
-        display: block;
+        display: block !important;
         position: absolute;
         left: 50%;
         align-self: center;

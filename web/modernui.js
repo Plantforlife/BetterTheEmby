@@ -3562,21 +3562,27 @@
         }
         shade.onclick = cancel.onclick = close;
     }
-    // a film's or show's backdrops as a row of stills (剧照) after the cast, as in Emby's iOS app
+    // A film's or show's stills (剧照) after the cast, as in Emby's iOS app: its backdrops when it has several, else
+    // a film's chapter pictures (frames from the video itself)
     function pdStills(view, st, item) {
-        var tags = item.BackdropImageTags || [], key = item.Id + ':' + tags.join(',');
+        var tags = item.BackdropImageTags || [], pics = [];
+        if (item.Type === 'Movie' || item.Type === 'Series') {
+            if (tags.length > 1) pics = tags.map(function (tag, i) { return imgUrl(item.Id, 'Backdrop', tag, 640, 80, i); });
+            else pics = (item.Chapters || []).map(function (c, i) { return c.ImageTag ? imgUrl(item.Id, 'Chapter', c.ImageTag, 640, 80, i) : null; }).filter(Boolean).slice(0, 12);
+        }
+        var key = item.Id + ':' + pics.join('|').length;
         if (st.stills && st.stills.isConnected && st.stillsKey === key) return;
         if (st.stills) st.stills.remove();
         st.stills = null;
-        if (tags.length < 2 || (item.Type !== 'Movie' && item.Type !== 'Series')) return;
+        if (pics.length < 2) return;
         var sec = st.stills = el('section', 'mui-stills'), row = el('div', 'mui-stills-row');
         st.stillsKey = key;
-        tags.forEach(function (tag, i) {
+        pics.forEach(function (src) {
             var pic = el('div', 'mui-stills-pic'), im = el('img');
             im.alt = '';
             im.loading = 'lazy';
             im.decoding = 'async';
-            im.src = imgUrl(item.Id, 'Backdrop', tag, 640, 80, i);
+            im.src = src;
             pic.appendChild(im);
             row.appendChild(pic);
         });
