@@ -1030,7 +1030,8 @@
         if (act && card.contains(act) && act.getAttribute('data-action') !== 'link') return; // play, menu...
         var it = cardItem(card);
         if (!it) return;
-        if (isPhone()) return;
+        // phones: what the card knew draws the detail page before Emby's data arrives (pdBefore)
+        if (isPhone()) { phoneTap = { id: String(it.Id), item: it, at: Date.now() }; return; }
         var media = mediaOf(card), src = pictureOf(media);
         if (!src) return;
         var r = media.getBoundingClientRect();
@@ -3158,54 +3159,274 @@
         slide.finished.then(done, done);
     }
 
-    function phoneDetail(view, item) {
-        tintView(view);
-        var series = item.Type === 'Series';
-        view.classList.toggle('mui-series-sel', series);
-        if (series) seriesPicker(view, item);
-        else if (VIDEO_TYPES[item.Type] && item.Type !== 'Season' && item.Type !== 'BoxSet') playLabel(view, item);
+    // ---------- phones: detail pages drawn by the plugin ----------
+    // A video's details (movie, show, episode) are a layer at the top of Emby's page, in place of Emby's own top part:
+    // artwork running up behind the header and fading into a page tinted from it, then the centred logo, facts, a blue
+    // Play pill, round buttons and the overview; on a show an episode row picks what Play plays. The layer goes in
+    // before the page shows (viewbeforeshow), from what the tapped card already knew, so the page appears once in its
+    // final shape and what arrives later only fills it in. It lives in Emby's scroll container (nothing is fixed,
+    // blurred or tied to scrolling), and Emby's rows under it (cast, similar) stay Emby's.
+    var phoneTap = null;
+    var PD_TYPES = { Movie: 1, Series: 1, Episode: 1, Video: 1, MusicVideo: 1, Trailer: 1 };
+    function pdBefore(e) {
+        var view = e.target;
+        if (!isPhone() || !view || !view.classList || !view.classList.contains('itemView')) return;
+        var d = e.detail || {}, params = d.params || routeInfo().params, id = params && params.id && String(params.id);
+        if (!id) return;
+        var tap = phoneTap && phoneTap.id === id && Date.now() - phoneTap.at < 10000 ? phoneTap.item : null;
+        phoneTap = null;
+        var ctl = view.controller && view.controller.currentItem;
+        var known = ctl && String(ctl.Id) === id ? ctl : tap;
+        if (known && known.Type && !PD_TYPES[known.Type]) { pdUnmount(view); return; }
+        pdMount(view, id, known);
     }
-
+    function pdUnmount(view) {
+        var st = view.__muiPd;
+        if (st && st.root) st.root.remove();
+        view.__muiPd = null;
+        view.classList.remove('mui-pd-on');
+    }
+    function pdButton(glyph, label) {
+        var b = el('button', 'mui-pd-btn');
+        b.type = 'button';
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.appendChild(icon(glyph));
+        return b;
+    }
+    function pdMount(view, id, known) {
+        var st = view.__muiPd;
+        if (st && st.id === id && st.root.isConnected) return st;
+        pdUnmount(view);
+        var host = view.querySelector('.itemMainScrollSlider');
+        if (!host) return null;
+        st = view.__muiPd = { id: id, item: null, sel: null };
+        st.root = el('section', 'mui-pd');
+        var art = el('div', 'mui-pd-art');
+        st.img = el('img');
+        st.img.alt = '';
+        st.img.decoding = 'async';
+        st.img.onload = function () { art.classList.add('mui-pd-art-on'); pdTint(view, st.img); };
+        art.appendChild(st.img);
+        var body = el('div', 'mui-pd-body');
+        st.logo = el('img', 'mui-pd-logo');
+        st.logo.alt = '';
+        st.logo.hidden = true;
+        st.title = el('h1', 'mui-pd-title', known && (known.SeriesName || known.Name) || '');
+        st.logo.onload = function () { st.logo.hidden = false; st.title.hidden = true; };
+        st.logo.onerror = function () { st.logo.hidden = true; st.title.hidden = false; };
+        st.line = el('div', 'mui-pd-line');
+        st.line.hidden = true;
+        st.facts = el('div', 'mui-pd-facts');
+        st.genres = el('div', 'mui-pd-genres');
+        st.play = el('button', 'mui-pd-play', L('播放', 'Play'));
+        st.play.type = 'button';
+        var acts = el('div', 'mui-pd-actions');
+        st.watched = pdButton('check', L('已播放', 'Played'));
+        st.fav = pdButton('favorite_border', L('收藏', 'Favorite'));
+        acts.append(st.watched, st.fav);
+        if (SETTINGS.externalPlayerMenu === true) {
+            st.openWith = pdButton('open_in_new', L('用其他播放器打开', 'Open in'));
+            acts.appendChild(st.openWith);
+        }
+        st.more = pdButton('more_horiz', L('更多', 'More'));
+        acts.appendChild(st.more);
+        st.overview = el('p', 'mui-pd-overview');
+        body.append(st.logo, st.title, st.line, st.facts, st.genres, st.play, acts, st.overview);
+        st.eps = el('div', 'mui-pd-eps');
+        st.eps.hidden = true;
+        var head = el('div', 'mui-pd-eph');
+        st.season = el('button', 'mui-pd-season');
+        st.season.type = 'button';
+        st.epMore = el('button', 'mui-pd-epmore', L('更多', 'More'));
+        st.epMore.type = 'button';
+        head.append(st.season, st.epMore);
+        st.strip = el('div', 'mui-pd-strip');
+        st.eps.append(head, st.strip);
+        st.root.append(art, body, st.eps);
+        host.insertBefore(st.root, host.firstChild);
+        view.classList.add('mui-pd-on');
+        st.play.onclick = function () { pdPlay(st); };
+        st.watched.onclick = function () { pdToggle(st, 'Played'); };
+        st.fav.onclick = function () { pdToggle(st, 'IsFavorite'); };
+        if (st.openWith) st.openWith.onclick = function () {
+            openWithMenu(st.openWith, function () { return { item: st.sel || st.item, mediaSourceId: null, subtitleStreamIndex: null }; });
+        };
+        st.more.onclick = function () { pdMore(st, st.more); };
+        st.season.onclick = function () { pdSeasonMenu(st); };
+        st.epMore.onclick = function () { if (st.seasonItem) showItem(st.seasonItem); };
+        if (known) pdFill(view, known, true);
+        return st;
+    }
+    // what is known about the item; partial: from the tapped card, before the page's own data
+    function pdFill(view, item, partial) {
+        var st = view.__muiPd;
+        if (!st || String(item.Id) !== st.id) return;
+        var episode = item.Type === 'Episode';
+        var bd = backdropOf(item);
+        var src = bd ? imgUrl(bd.id, 'Backdrop', bd.tag, 1280, 80, 0) :
+            item.ImageTags && item.ImageTags.Primary ? imgUrl(item.Id, 'Primary', item.ImageTags.Primary, 900, 80) : null;
+        if (src && st.img.getAttribute('src') !== src) st.img.src = src;
+        var logo = logoOf(item);
+        if (logo) {
+            var lsrc = imgUrl(logo.id, 'Logo', logo.tag, 600, 90);
+            if (st.logo.getAttribute('src') !== lsrc) st.logo.src = lsrc;
+        } else if (!partial) {
+            st.logo.hidden = true;
+            st.title.hidden = false;
+        }
+        st.title.textContent = episode ? item.SeriesName || item.Name || '' : item.Name || '';
+        if (item.Genres) st.genres.textContent = item.Genres.slice(0, 4).join('  ');
+        if (item.Overview) st.overview.textContent = stripTags(item.Overview);
+        if (partial) return;
+        st.item = item;
+        if (item.Type === 'Series') pdSeries(st, item);
+        else pdSelect(st, item);
+    }
+    function pdSelect(st, it) {
+        st.sel = it;
+        var episode = it.Type === 'Episode';
+        st.line.hidden = !episode;
+        st.line.textContent = episode ? [it.ParentIndexNumber != null ? L('第' + it.ParentIndexNumber + '季', 'S' + it.ParentIndexNumber) : '',
+            it.IndexNumber != null ? L('第' + pad2(it.IndexNumber) + '集', 'E' + pad2(it.IndexNumber)) : '', it.Name || ''].filter(Boolean).join(' · ') : '';
+        st.facts.textContent = episodeFacts(it);
+        pdState(st);
+        Array.prototype.forEach.call(st.strip.children, function (c) { c.classList.toggle('mui-pd-picked', c.dataset.id === String(it.Id)); });
+        // the full item for the facts (its picture's size) and its current resume point
+        if (!it.MediaSources && !it.MediaStreams) {
+            var a = api();
+            a.getItem(a.getCurrentUserId(), it.Id).then(function (full) {
+                if (!st.sel || st.sel.Id !== full.Id) return;
+                st.sel = full;
+                st.facts.textContent = episodeFacts(full);
+                pdState(st);
+            }, function () { });
+        }
+    }
+    // Play says where it resumes (继续 16:04) or 播放; played applies to what Play plays, favorite to the page's item
+    function pdState(st) {
+        var it = st.sel || st.item || {}, ud = it.UserData || {}, pos = ud.PlaybackPositionTicks || 0;
+        st.play.textContent = pos > 0 ? L('继续 ', 'Resume ') + clock(pos / 1e7) : L('播放', 'Play');
+        st.watched.classList.toggle('mui-pd-lit', !!ud.Played);
+        var fav = !!(st.item && st.item.UserData && st.item.UserData.IsFavorite);
+        st.fav.classList.toggle('mui-pd-lit', fav);
+        st.fav.firstChild.textContent = fav ? 'favorite' : 'favorite_border';
+    }
+    function pdToggle(st, field) {
+        var a = api(), it = field === 'Played' ? st.sel || st.item : st.item;
+        if (!a || !it) return;
+        var uid = a.getCurrentUserId(), ud = it.UserData = it.UserData || {}, on = !ud[field];
+        ud[field] = on;
+        pdState(st);
+        var req = field === 'Played' ? (on ? a.markPlayed(uid, it.Id, new Date()) : a.markUnplayed(uid, it.Id)) : a.updateFavoriteStatus(uid, it.Id, on);
+        Promise.resolve(req).then(function (r) {
+            if (r && typeof r === 'object' && 'Played' in r) Object.assign(ud, r);
+            pdState(st);
+        }, function () { ud[field] = !on; pdState(st); });
+    }
+    function pdPlay(st) {
+        var it = st.sel || st.item;
+        if (!it || !pm || it.Type === 'Series') return;
+        pm.play({ items: [it], startPositionTicks: it.UserData && it.UserData.PlaybackPositionTicks || 0 });
+    }
+    function pdMore(st, anchor) {
+        var a = api(), it = st.sel || st.item;
+        if (!a || !it) return;
+        Promise.all([a.getCurrentUser(), Emby.importModule('./modules/itemcontextmenu.js')]).then(function (r) {
+            return (r[1].default || r[1]).show({ items: [it], user: r[0], positionTo: anchor, open: false, play: false,
+                playFromBeginning: true, showSeason: true, showSeries: true, share: true, edit: true, editImages: true });
+        }).catch(function () { });
+    }
     // the page's colour: the lower half of its artwork, darkened under white text
-    function tintView(view) {
-        var tries = 0;
-        (function look() {
-            if (!view.isConnected) return;
-            var bd = view.querySelector('.itemBackdrop');
-            var m = bd && /url\(["']?([^"')]+)/.exec(bd.style.backgroundImage || '');
-            if (!m) { if (++tries < 12) setTimeout(look, 250); return; }
-            if (view.__muiTintSrc === m[1]) return;
-            view.__muiTintSrc = m[1];
-            var img = new Image();
-            img.onload = function () {
-                try {
-                    var c = document.createElement('canvas');
-                    c.width = 8; c.height = 8;
-                    var g = c.getContext('2d', { willReadFrequently: true });
-                    g.drawImage(img, 0, img.naturalHeight / 2, img.naturalWidth, img.naturalHeight / 2, 0, 0, 8, 8);
-                    var d = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0;
-                    for (var i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
-                    var k = .3 / (d.length / 4);
-                    view.style.setProperty('--mui-tint', 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')');
-                } catch (e) { }
-            };
-            img.src = m[1];
-        })();
+    function pdTint(view, img) {
+        try {
+            var c = document.createElement('canvas');
+            c.width = 8; c.height = 8;
+            var g = c.getContext('2d', { willReadFrequently: true });
+            g.drawImage(img, 0, img.naturalHeight / 2, img.naturalWidth, img.naturalHeight / 2, 0, 0, 8, 8);
+            var d = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0;
+            for (var i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
+            var k = .3 / (d.length / 4);
+            view.style.setProperty('--mui-tint', 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')');
+        } catch (e) { }
     }
-
-    // Play says where it resumes: 继续 16:04, or 播放
-    function playLabel(view, it) {
-        var b = view.querySelector('.mainDetailButtons > .btnResume:not(.hide), .mainDetailButtons > .btnPlay:not(.hide)');
-        if (!b) return;
-        var pos = it && it.UserData && it.UserData.PlaybackPositionTicks || 0;
-        var text = pos > 0 ? L('继续 ', 'Resume ') + clock(pos / 1e7) : L('播放', 'Play');
-        Array.prototype.forEach.call(b.querySelectorAll('span'), function (s) { if (s.textContent !== text) s.textContent = text; });
+    // a show: its seasons, and the episodes of the one with the next episode to watch
+    function pdSeries(st, series) {
+        var a = api(), uid = a.getCurrentUserId();
+        st.eps.hidden = false;
+        if (st.seasons) { if (st.sel) pdSelect(st, st.sel); return; }
+        st.seasons = [];
+        Promise.all([a.getSeasons(series.Id, { userId: uid }), a.getNextUpEpisodes({ SeriesId: series.Id, UserId: uid, Limit: 1 })]).then(function (r) {
+            st.seasons = r[0] && r[0].Items || [];
+            var next = r[1] && r[1].Items && r[1].Items[0];
+            var season = next && st.seasons.find(function (s) { return s.Id === next.SeasonId; }) ||
+                st.seasons.find(function (s) { return s.IndexNumber > 0; }) || st.seasons[0];
+            pdSeason(st, season, next);
+        }).catch(function () { });
+    }
+    function pdSeason(st, season, want) {
+        if (!season) return;
+        var a = api(), uid = a.getCurrentUserId();
+        st.seasonItem = season;
+        st.season.textContent = season.Name || L('第' + season.IndexNumber + '季', 'Season ' + season.IndexNumber);
+        if (st.seasons.length > 1) st.season.appendChild(icon('unfold_more'));
+        a.getEpisodes(st.item.Id, { userId: uid, seasonId: season.Id, Fields: 'Overview,PrimaryImageAspectRatio' }).then(function (r) {
+            if (st.seasonItem !== season) return;
+            var list = r && r.Items || [];
+            st.strip.textContent = '';
+            list.forEach(function (ep) {
+                var card = el('button', 'mui-pd-ep');
+                card.type = 'button';
+                card.dataset.id = ep.Id;
+                var pic = el('div', 'mui-pd-ep-pic');
+                if (ep.ImageTags && ep.ImageTags.Primary) {
+                    var im = el('img');
+                    im.alt = '';
+                    im.loading = 'lazy';
+                    im.decoding = 'async';
+                    im.src = imgUrl(ep.Id, 'Primary', ep.ImageTags.Primary, 360, 80);
+                    pic.appendChild(im);
+                }
+                var pct = ep.UserData && ep.UserData.PlayedPercentage;
+                if (pct) { var bar = el('i', 'mui-pd-ep-bar'); bar.style.width = Math.min(100, pct) + '%'; pic.appendChild(bar); }
+                card.append(pic, el('strong', '', (ep.IndexNumber != null ? ep.IndexNumber + '. ' : '') + (ep.Name || '')),
+                    el('span', '', stripTags(ep.Overview || '')));
+                card.onclick = function () { pdSelect(st, ep); };
+                st.strip.appendChild(card);
+            });
+            var pick = want && list.find(function (e) { return e.Id === want.Id; }) ||
+                list.find(function (e) { return !(e.UserData && e.UserData.Played); }) || list[0];
+            if (!pick) return;
+            pdSelect(st, pick);
+            var c = st.strip.querySelector('[data-id="' + pick.Id + '"]');
+            if (c) st.strip.scrollLeft = Math.max(0, c.offsetLeft - 16);
+        }, function () { });
+    }
+    function pdSeasonMenu(st) {
+        if (!st.seasons || st.seasons.length < 2) return;
+        Emby.importModule('./modules/actionsheet/actionsheet.js').then(function (m) {
+            return (m.default || m).show({ positionTo: st.season, items: st.seasons.map(function (s) {
+                return { id: s.Id, name: s.Name, selected: !!(st.seasonItem && s.Id === st.seasonItem.Id) };
+            }) });
+        }).then(function (id) {
+            var s = id && st.seasons.find(function (x) { return x.Id === id; });
+            if (s) pdSeason(st, s, null);
+        }).catch(function () { });
+    }
+    function phoneDetail(view, item) {
+        if (PD_TYPES[item.Type]) {
+            if (!view.__muiPd) pdMount(view, String(item.Id), item);
+            pdFill(view, item);
+        } else if (view.__muiPd) pdUnmount(view);
     }
 
     function pad2(n) { return (n < 10 ? '0' : '') + n; }
     function episodeFacts(ep) {
         var parts = [];
-        if (ep.RunTimeTicks) parts.push(L(Math.round(ep.RunTimeTicks / 6e8) + '分钟', Math.round(ep.RunTimeTicks / 6e8) + ' min'));
+        if (ep.RunTimeTicks) {
+            var mins = Math.round(ep.RunTimeTicks / 6e8);
+            parts.push(mins >= 60 && ep.Type !== 'Episode' ? L(Math.floor(mins / 60) + '小时' + (mins % 60) + '分钟', Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min') : L(mins + '分钟', mins + ' min'));
+        }
         var d = ep.PremiereDate ? new Date(ep.PremiereDate) : null;
         if (d && !isNaN(d)) parts.push(L(d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日', d.toLocaleDateString()));
         if (ep.OfficialRating) parts.push(ep.OfficialRating);
@@ -3213,77 +3434,6 @@
         var v = streams.find(function (s) { return s.Type === 'Video'; });
         if (v && v.Height) parts.push((v.Width >= 3200 || v.Height >= 2000 ? '4K' : v.Height >= 1000 || v.Width >= 1800 ? '1080p' : v.Height >= 700 ? '720p' : v.Height + 'p') + ' ' + (v.VideoRange || 'SDR'));
         return parts.join('   ');
-    }
-
-    // A show: the episode row picks which episode the Play button plays. The next episode to watch starts selected;
-    // a tap on another card selects it (its name and facts above, its outline in the row, Play or 继续 for it).
-    function seriesPicker(view, series) {
-        var a = api(), text = view.querySelector('.detailTextContainer'), name = text && text.querySelector('.detailNameContainer');
-        if (!a || !name) return;
-        var state = view.__muiSeries;
-        if (state && state.id === series.Id && state.line.isConnected) { if (state.selected) state.show(state.selected); return; }
-        Array.prototype.forEach.call(text.querySelectorAll('.mui-ep-line, .mui-ep-facts, .mui-ep-genres'), function (n) { n.remove(); });
-        state = view.__muiSeries = { id: series.Id, selected: null, line: el('div', 'mui-ep-line'), facts: el('div', 'mui-ep-facts') };
-        name.after(state.line, state.facts, el('div', 'mui-ep-genres', (series.Genres || []).slice(0, 4).join('  ')));
-        function cards() { return view.querySelectorAll('.seriesItemsSection .itemsContainer > .card'); }
-        function episodeOf(card) { var it = cardItem(card); return it && it.Type === 'Episode' ? it : null; }
-        state.episodeOf = episodeOf;
-        state.mark = function () {
-            Array.prototype.forEach.call(cards(), function (c) {
-                var it = episodeOf(c);
-                c.classList.toggle('mui-ep-on', !!(it && state.selected && it.Id === state.selected.Id));
-            });
-        };
-        state.show = function (ep) {
-            state.selected = ep;
-            state.line.textContent = [ep.ParentIndexNumber != null ? L('第' + ep.ParentIndexNumber + '季', 'S' + ep.ParentIndexNumber) : '',
-                ep.IndexNumber != null ? L('第' + pad2(ep.IndexNumber) + '集', 'E' + pad2(ep.IndexNumber)) : '', ep.Name || ''].filter(Boolean).join(' · ');
-            state.facts.textContent = episodeFacts(ep);
-            playLabel(view, ep);
-            state.mark();
-            // the full episode (runtime, date, rating, picture) and its current resume point
-            a.getItem(a.getCurrentUserId(), ep.Id).then(function (full) {
-                if (!state.selected || state.selected.Id !== full.Id || view.__muiSeries !== state) return;
-                state.selected = full;
-                state.facts.textContent = episodeFacts(full);
-                playLabel(view, full);
-            }, function () { });
-        };
-        a.getNextUpEpisodes({ SeriesId: series.Id, UserId: a.getCurrentUserId(), Limit: 1 }).then(function (r) {
-            if (view.__muiSeries !== state || state.selected) return;
-            var ep = r && r.Items && r.Items[0];
-            if (!ep) { var first = cards()[0]; ep = first && episodeOf(first); }
-            if (ep) state.show(ep);
-        }, function () { });
-        if (view.__muiSeriesBound) return;
-        view.__muiSeriesBound = true;
-        view.addEventListener('click', function (e) {
-            var st = view.__muiSeries;
-            if (!st || !isPhone() || !view.classList.contains('mui-series-sel') || e.defaultPrevented || !e.target.closest) return;
-            var card = e.target.closest('.seriesItemsSection .itemsContainer > .card');
-            if (card) {
-                if (e.target.closest('.cardOverlayButton, .cardOverlayFab-primary, [data-action="menu"]')) return;
-                var it = st.episodeOf(card);
-                if (!it) return;
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                st.show(it);
-                return;
-            }
-            var play = e.target.closest('.mainDetailButtons > .btnResume, .mainDetailButtons > .btnPlay');
-            if (play && st.selected && pm) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                pm.play({ items: [st.selected], startPositionTicks: st.selected.UserData && st.selected.UserData.PlaybackPositionTicks || 0 });
-            }
-        }, true);
-        // Emby recycles the row's cards as it scrolls: the outline follows the episode, not the card
-        var queued = false;
-        view.addEventListener('scroll', function () {
-            if (queued || !view.__muiSeries || !view.__muiSeries.selected) return;
-            queued = true;
-            requestAnimationFrame(function () { queued = false; if (view.__muiSeries) view.__muiSeries.mark(); });
-        }, { capture: true, passive: true });
     }
 
     // ---------- start ----------
@@ -3307,6 +3457,7 @@
     function listen() {
         document.addEventListener('viewshow', onViewShow, true);
         document.addEventListener('viewbeforehide', onViewBeforeHide, true);
+        document.addEventListener('viewbeforeshow', pdBefore, true);
         document.addEventListener('viewhide', function () { setTimeout(updateSpotlights, 0); }, true);
         document.addEventListener('beforetabchange', onBeforeTabChange, true);
         document.addEventListener('tabchange', onTabChange, true);

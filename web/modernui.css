@@ -2237,7 +2237,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
    Emby draws a page once, so nothing pops in or is swapped after it shows. Nothing moves with the scroll, and
    nothing that scrolls sits under a backdrop filter (each one costs the GPU a copy and a blur every frame).
    Album Tint's phone layout of the music player follows this block. */
-.mui-tabbar { display: none; }
+.mui-tabbar, .mui-pd { display: none; }
 
 @media (max-width: 40em) {
     html.mui.mui-phonelayout {
@@ -2801,6 +2801,302 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
 
     html.mui.mui-phonelayout :is(.similarSection, .moreFromArtistSection, .collectionItemsSection) .itemsContainer > .card {
         width: 30vw !important;
+    }
+
+    /* ---- detail pages drawn by modernui.js (.mui-pd): Emby's own top part and episode list make way ---- */
+    html.mui.mui-phonelayout .mui-pd-on :is(.topDetailsContainer, .seriesItemsSection, .mui-hero) {
+        display: none !important;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-on .itemMainScrollSlider {
+        padding-top: 0 !important;
+    }
+
+    html.mui.mui-phonelayout .mui-pd {
+        display: block;
+        position: relative;
+        color: #fff;
+    }
+
+    /* the artwork: under the header, fading into the page's tint */
+    html.mui.mui-phonelayout .mui-pd-art {
+        height: min(58vh, 520px);
+        overflow: hidden;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-art img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 25%;
+        opacity: 0;
+        transition: opacity .35s ease;
+        -webkit-mask-image: linear-gradient(to bottom, #000 38%, rgba(0, 0, 0, .55) 68%, transparent 100%);
+        mask-image: linear-gradient(to bottom, #000 38%, rgba(0, 0, 0, .55) 68%, transparent 100%);
+    }
+
+    html.mui.mui-phonelayout .mui-pd-art-on img {
+        opacity: 1;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-body {
+        position: relative;
+        margin-top: -112px;
+        padding: 0 16px;
+        text-align: center;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-logo {
+        display: block;
+        max-width: 64%;
+        max-height: 76px;
+        margin: 0 auto 10px;
+        object-fit: contain;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-title {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 28px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-line {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 18px;
+    }
+
+    html.mui.mui-phonelayout :is(.mui-pd-facts, .mui-pd-genres) {
+        min-height: 17px;
+        margin-top: 3px;
+        font-size: 11px;
+        line-height: 17px;
+        color: rgba(255, 255, 255, .72);
+        white-space: pre;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-play {
+        display: block;
+        min-width: 200px;
+        height: 34px;
+        margin: 14px auto 0;
+        padding: 0 28px;
+        border: 0;
+        border-radius: 17px;
+        background: var(--mui-blue);
+        color: #fff;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, .3);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-play:active {
+        transform: scale(.97);
+    }
+
+    html.mui.mui-phonelayout .mui-pd-actions {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-btn {
+        display: inline-grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, .12);
+        color: rgba(255, 255, 255, .9);
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-btn .md-icon {
+        font-size: 17px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-btn.mui-pd-lit {
+        background: rgba(255, 255, 255, .88);
+        color: #111;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-overview {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
+        margin: 14px 0 0;
+        font-size: 12.5px;
+        line-height: 19px;
+        color: rgba(255, 255, 255, .85);
+        text-align: start;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-overview:empty {
+        display: none;
+    }
+
+    /* a show's episodes: a sideways row of small cards; the picked one has a white outline */
+    html.mui.mui-phonelayout .mui-pd-eps[hidden] {
+        display: none;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-eph {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 22px 16px 8px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-season {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--mui-blue);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-season .md-icon {
+        font-size: 16px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-epmore {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--mui-blue);
+        font: inherit;
+        font-size: 12px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-strip {
+        display: flex;
+        gap: 10px;
+        overflow-x: auto;
+        padding: 4px 16px 8px;
+        scroll-snap-type: x proximity;
+        scroll-padding-inline: 16px;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-strip::-webkit-scrollbar {
+        display: none;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep {
+        flex: 0 0 33vw;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        scroll-snap-align: start;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep-pic {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, .08);
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep-pic img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep.mui-pd-picked .mui-pd-ep-pic {
+        overflow: visible;
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep.mui-pd-picked .mui-pd-ep-pic img {
+        border-radius: 6px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep-bar {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 3px;
+        background: var(--mui-blue);
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep strong,
+    html.mui.mui-phonelayout .mui-pd-ep span {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep strong {
+        -webkit-line-clamp: 1;
+        margin-top: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 15px;
+    }
+
+    html.mui.mui-phonelayout .mui-pd-ep span {
+        -webkit-line-clamp: 3;
+        margin-top: 2px;
+        font-size: 10px;
+        line-height: 14px;
+        color: rgba(255, 255, 255, .6);
+    }
+
+    /* ---- home rows at the reference's density: titles and years left-aligned under the cards ---- */
+    html.mui.mui-phonelayout .verticalSection :is(.cardFooter, .cardText) {
+        text-align: start !important;
+    }
+
+    html.mui.mui-phonelayout .verticalSection .cardText-first {
+        font-size: 11px;
+    }
+
+    html.mui.mui-phonelayout .verticalSection .cardText-secondary {
+        font-size: 10px;
+    }
+
+    html.mui.mui-phonelayout .sectionTitle-cards,
+    html.mui.mui-phonelayout .verticalSection > .sectionTitle {
+        font-size: 14px !important;
+        line-height: 20px !important;
+    }
+
+    /* the header's name in the middle: the word Emby, as Emby's iOS app shows it */
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .pageTitleWithDefaultLogo {
+        width: auto !important;
+        background-image: none !important;
+    }
+
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .pageTitleWithDefaultLogo::after {
+        content: "Emby";
     }
 
     /* ---- the slide in from the right (modernui.js): the page it was opened from stays underneath until it ends ---- */
