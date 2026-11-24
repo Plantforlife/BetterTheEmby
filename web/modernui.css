@@ -2346,7 +2346,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     }
 
     /* a row's heading: its name on the left, 更多 on the right (Emby's chevron goes) */
-    html.mui.mui-phonelayout .sectionTitleTextButton {
+    html.mui.mui-phonelayout .sectionTitleTextButton:not(.hide) {
         display: flex !important;
         align-items: center;
         justify-content: space-between;
@@ -2460,7 +2460,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         text-align: center;
     }
 
-    html.mui.mui-phonelayout .detailNameContainer {
+    html.mui.mui-phonelayout .detailNameContainer:not(.hide) {
         display: flex !important;
         flex-direction: column;
         align-items: center;
@@ -2491,7 +2491,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     }
 
     /* the buttons: Play (and Trailer or Shuffle) on one row, the labelled round buttons on the next */
-    html.mui.mui-phonelayout .mainDetailButtons {
+    html.mui.mui-phonelayout .mainDetailButtons:not(.hide) {
         display: flex !important;
         flex-wrap: wrap !important;
         justify-content: center !important;
@@ -2510,7 +2510,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         margin: 0 !important;
     }
 
-    html.mui.mui-phonelayout .mainDetailButtons > .detailButton.raised {
+    html.mui.mui-phonelayout .mainDetailButtons > .detailButton.raised:not(.hide) {
         order: 0;
         display: inline-flex !important;
         flex: 1 1 0;
@@ -2543,13 +2543,13 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         text-overflow: ellipsis;
     }
 
-    html.mui.mui-phonelayout .mainDetailButtons > .detailResumeInfo {
+    html.mui.mui-phonelayout .mainDetailButtons > .detailResumeInfo:not(.hide) {
         order: 1;
         flex: 0 0 100%;
     }
 
     /* played, favorite, open in, more: a 38px circle over an 11px label */
-    html.mui.mui-phonelayout.theme-dark .mainDetailButtons > .detailButton-autotext {
+    html.mui.mui-phonelayout.theme-dark .mainDetailButtons > .detailButton-autotext:not(.hide) {
         order: 2;
         display: inline-flex !important;
         flex-direction: column;
