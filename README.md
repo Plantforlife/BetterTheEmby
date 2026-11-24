@@ -58,24 +58,13 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 > Work in progress: usable, but unfinished (see the note at the top).
 
-- Phone episode cards keep their width while scrolling. Tap a later episode to highlight it immediately and glide it to the center.
-- Video details keep Back, Search and More in the floating header. The episode strip stays in place when the synopsis changes length, and a white outline marks the selected episode. Drag the library letter index to choose a letter. Album playback actions sit together in one row.
-- Phone pages fade in when they open and show at once when you go back, so taps and back swipes never wait for an animation. In series details, the artwork shrinks and fades from the top as you scroll, while the logo and playback controls move with the content at their original size.
-- Phone home banners reserve a fixed space for the title and logo. If a logo loads during a swipe, it fades in once the slide settles.
+- After Emby's iOS app: a fixed translucent header and a floating tab bar (Home, Favorites, Search, Settings) that the rows pass under, compact rows with a blue 更多, and details drawn as a layer at the top of the page: artwork behind the header fading into a page tinted from it, the centred logo, facts, a blue 继续 16:04 / 播放 pill and small round buttons.
+- On a show, the episode row picks what Play plays: the selected episode's name, date and outline follow, and the pill switches between 继续 and 播放.
+- A details page slides in from the right over the page it was opened from; going back returns to where you were. Pages appear once, in their final shape, and scroll in Emby's own containers with no blurred layers or effects tied to scrolling.
 
 - **External player on Android** (off by default): videos open in REX Player, mpv or another player installed on the phone, in the version you picked and from where Emby would have started, while the web client keeps its look. Add the web client to the home screen in Chrome to use it like an app.
 - **Open in** (off by default): a detail page button that opens the video in PotPlayer, IINA, Infuse, VLC, mpv, MX Player, nPlayer or another player on this device, with the picked version and subtitles. The player list comes from [embyLaunchPotplayer](https://github.com/bpking1/embyExternalUrl) (MIT).
-
-- Compact episode details keep the episode strip near the first screen. Tap a truncated description to read it in full. Safari uses its native track picker, while other browsers show an anchored menu.
-
-- Phone shows open to the episode strip with the first regular episode selected. Use the season menu to switch seasons or open specials in the same page. The outline slides to the newly selected episode. Shuffle and repeat appear with the music queue.
-- Long phone synopses open in a reader. Browser Back closes it and returns to the same place on the episode page.
-
-- Album details show a larger cover on the left and the title, artist and metadata on the right, with full-width playback controls underneath. Long text wraps naturally.
-- The desktop's look on phones: the header's buttons are separate dark frosted circles, the round buttons of details are the desktop's (with their names under them), the Play button is white on every video page, and settings pages keep Emby's light look. No tab bar along the bottom; search in the top right; albums three to a row; a library with many tabs scrolls them sideways.
 - Smaller lyrics and translations fit whole phrases on the full-screen player.
-- Other phone pages use a short fade.
-- Pages scroll as a whole, like an ordinary site: Safari's toolbar shrinks away as you scroll, the page goes on under the status bar and the toolbar, and a tap on the status bar goes back to the top. Each page and tab keeps its place when you come back to it.
 - **Real full screen on iPhone**: in Safari, Share → *Add to Home Screen*. Opened from the Home Screen, Emby runs without Safari's bars and the page reaches under the status bar.
 
 ### Metadata: NetEase Cloud Music and Apple Music
