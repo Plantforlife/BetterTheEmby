@@ -180,10 +180,6 @@
         hooked = true;
         patchPersonCredits();
         patchLibraryTabs();
-        if (SETTINGS.phoneLayout !== false && window.Emby && typeof Emby.importModule === 'function') {
-            patchScroller().then(function (ok) { docReady = !!ok; syncDocScroll(); }, function (e) { console.warn('[ModernUI] scroller', e); });
-            patchPhoneMenus();
-        }
         window.require(['playbackManager', 'events'], function (p, ev) {
             pm = p && p.default ? p.default : p;
             events = ev && ev.default ? ev.default : ev;
@@ -289,7 +285,9 @@
     function b64url(s) {
         return btoa(String.fromCharCode.apply(null, new TextEncoder().encode(s))).replace(/\//g, '_').replace(/\+/g, '-').replace(/=+$/, '');
     }
-    function clock(ms) {
+    // PotPlayer's /seek wants h:mm:ss from milliseconds (the mini player's clock() further down takes seconds: one
+    // shared name made this one call that one)
+    function seekClock(ms) {
         var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
         return h + ':' + String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     }
@@ -329,7 +327,7 @@
     // PotPlayer takes its whole command line from the clipboard (potplayer://…/clipboard); a long link with spaces
     // doesn't survive newer Chrome versions. Without clipboard access the link carries it itself.
     function potplayer(x) {
-        var args = (x.sub ? ' /sub=' + encodeURI(x.sub) : '') + ' /current' + (x.ms > 0 ? ' /seek=' + clock(x.ms) : '') + ' /title="' + x.title.replace(/"/g, "'") + '"';
+        var args = (x.sub ? ' /sub=' + encodeURI(x.sub) : '') + ' /current' + (x.ms > 0 ? ' /seek=' + seekClock(x.ms) : '') + ' /title="' + x.title.replace(/"/g, "'") + '"';
         var full = 'potplayer://' + encodeURI(x.url) + args;
         return copyText(full).then(function (ok) { return ok ? 'potplayer:///current/clipboard' : full; });
     }
@@ -407,7 +405,7 @@
     }
     // the desktop detail page: a round button beside Played and Favorite
     function externalDetailButton(view, item) {
-        if (SETTINGS.externalPlayerMenu !== true || isPhone() || !/^(Movie|Episode|Video|MusicVideo|Trailer|Series|Season)$/.test(item.Type)) return;
+        if (SETTINGS.externalPlayerMenu !== true || !/^(Movie|Episode|Video|MusicVideo|Trailer|Series|Season)$/.test(item.Type)) return;
         var row = view.querySelector('.mainDetailButtons');
         if (!row || row.querySelector('.mui-btnOpenWith')) return;
         var b = el('button', 'mui-btnOpenWith fab detailButton detailButton-autotext emby-button emby-button-focusscale');
@@ -453,10 +451,6 @@
     function playingAudio() { try { return !!(pm && pm.isPlayingAudio()); } catch (e) { return false; } }
 
     function showItem(item) {
-        if (isPhone()) {
-            if (ignorePhoneCard(item.Id)) return;
-            flyFrom = { id: item.Id, type: item.Type };
-        }
         if (typeof window.require === 'function') {
             window.require(['appRouter'], function (r) {
                 r = r && r.default ? r.default : r;
@@ -541,27 +535,10 @@
 
     // ---------- page transitions ----------
 
-    // A phone page doesn't slide in over a snapshot of the last one (View Transitions): the browser stopped drawing
-    // the whole page until Emby had built the next one, which made every tap and every back swipe stall, and a back
-    // swipe that the browser animates itself ran into it. The new page fades in on its own (onViewShow).
-    // A second tap on the same card while its page is still coming is ignored.
-    var lastPhoneCard = null;
-    function ignorePhoneCard(id) {
-        var now = performance.now();
-        if (lastPhoneCard && lastPhoneCard.id === id && now < lastPhoneCard.until) return true;
-        lastPhoneCard = { id: id, until: now + 850 };
-        return false;
-    }
-
     var prevOsd = false, firstView = true, choreo = null;
     function onViewShow(e) {
         var view = e.target;
         if (!view || !view.classList) return;
-        // phones: the page comes back where it was left, a new one starts at the top (see "the document scrolls")
-        if (docScroll && view.classList.contains('page')) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
-        if (view.classList.contains('page')) {
-            markScrolled();
-        }
         // dashboard pages (settings, plugins) aren't views: they get no art, and the last page's goes
         if (!view.classList.contains('view')) {
             if (view.classList.contains('page')) {
@@ -576,7 +553,6 @@
         var r = routeInfo(), isOsd = /^(videoosd|nowplaying)/.test(r.path), wasOsd = prevOsd;
         var detail = e.detail || {}, restored = !!detail.isRestored, back = restored || !!detail.isBack;
         view.__muiRouteUrl = detail.url;
-        lastPhoneCard = null;
         prevOsd = isOsd;
         hookEmby();
         var detail = r.path === 'item';
@@ -593,15 +569,7 @@
         var flying = startFlight(view, r, back, isOsd);
         // Album Tint animates the way into and out of the music player
         var albumTint = window.AlbumTint && (isOsd || wasOsd) && playingAudio(), entrance = [];
-        if (!albumTint && !isOsd && isPhone()) {
-            if (!restored && !(r.path === 'item' && view.__muiPhoneVideo)) {
-                var surface = r.path === 'item' && view.querySelector('.itemMainScrollSlider') || view;
-                var slideIn = detail && (!entryType || /^(Season|Episode)$/.test(entryType));
-                var entry = slideIn ? slide(surface, 36, 300) : rise(surface, 0, 0, firstView ? 260 : 200);
-                view.__muiPhoneEntry = entry;
-                entrance.push(entry);
-            }
-        } else if (!albumTint && !isOsd) {
+        if (!albumTint && !isOsd && !isPhone()) {
             if (wasOsd || firstView) {
                 // leaving the video player (Emby brings back the page, the header and the drawer at once), or
                 // the first page after start: the three fade in together
@@ -660,8 +628,7 @@
         holding++;
         view.__muiHold = true;
         view.__muiRelease = release;
-        // phones: a detail page shows after at most 600ms, its artwork fading in by itself when it comes
-        cap = setTimeout(release, r.path === 'item' ? (isPhone() ? 600 : 1200) : HOLD_MS);
+        cap = setTimeout(release, r.path === 'item' ? 1200 : HOLD_MS);
         (function frame(now) {
             if (over) return;
             if (!view.isConnected || view.classList.contains('hide')) { release(true); return; }
@@ -680,8 +647,6 @@
         if (r.path === 'item') {
             var name = view.querySelector('.detailTextContainer .itemName-primary');
             var type = view.controller && view.controller.currentItem && view.controller.currentItem.Type;
-            if (isPhone() && VIDEO_TYPES[type] && !view.__muiPhoneVideo) return false;
-            if (view.__muiPhoneVideo && view.__muiPhoneVideo.waitingForRail) return false;
             return !!(name && name.textContent.trim());
         }
         if (view.classList.contains('withTabs')) {
@@ -697,7 +662,7 @@
         return !!(view && view.__muiPerson) || !!(item && item.Type === 'Person');
     }
     function pageSize(view) {
-        var f = pageFrame(view) || view, header = document.querySelector('.skinHeader');
+        var f = view.querySelector(':scope > .tabContent.is-active') || view, header = document.querySelector('.skinHeader');
         return f.scrollHeight + 'x' + f.scrollWidth + '|' + (header ? header.offsetHeight : 0);
     }
 
@@ -811,43 +776,17 @@
                 pill.offsetWidth; // apply the jump before turning the slide back on
                 pill.style.transition = '';
             }
-            fitTabBar(slider, active, fresh || instant);
         });
-    }
-    // Phones: a tab bar wider than the screen (a library's folder tabs) scrolls sideways over a glass track, fading
-    // out on the side(s) with more tabs (modernui.css), and brings the active tab to the middle when it changes
-    function fitTabBar(slider, active, instant) {
-        var bar = slider.parentNode;
-        if (!bar || !bar.classList || !bar.classList.contains('tabs-viewmenubar')) return;
-        var over = isPhone() && bar.scrollWidth > bar.clientWidth + 1;
-        bar.classList.toggle('mui-tabs-overflow', over);
-        if (!over) { bar.__muiActive = null; return; }
-        if (!bar.__muiEdges) {
-            bar.__muiEdges = function () {
-                var max = bar.scrollWidth - bar.clientWidth;
-                bar.classList.toggle('mui-tabs-start', bar.scrollLeft <= 6);
-                bar.classList.toggle('mui-tabs-end', bar.scrollLeft >= max - 6);
-            };
-            bar.addEventListener('scroll', bar.__muiEdges, { passive: true });
-        }
-        if (instant || bar.__muiActive !== active) {
-            bar.__muiActive = active;
-            var br = bar.getBoundingClientRect(), ar = active.getBoundingClientRect();
-            var left = Math.max(0, Math.min(bar.scrollWidth - bar.clientWidth, bar.scrollLeft + ar.left - br.left - (br.width - ar.width) / 2));
-            try { bar.scrollTo({ left: left, behavior: instant || reduceMotion ? 'instant' : 'smooth' }); } catch (e) { bar.scrollLeft = left; }
-        }
-        bar.__muiEdges();
     }
     function queueTabs() {
         if (tabsQueued) return;
         tabsQueued = requestAnimationFrame(function () { tabsQueued = 0; syncTabs(false); });
     }
 
-    // phones: the tab we leave keeps its place in the document (see "the document scrolls")
+    // the tab we leave stops sliding in
     function onBeforeTabChange(e) {
         var bar = e.target;
         if (bar && bar.classList && bar.classList.contains('tabs-viewmenubar')) stopTabSlide(document.querySelector('.view.withTabs:not(.hide)'));
-        if (docScroll && bar && bar.classList && bar.classList.contains('tabs-viewmenubar')) docSave(pageFrame());
     }
 
     function stopTabSlide(view) {
@@ -862,8 +801,6 @@
         var d = e.detail || {}, bar = e.target, to = d.selectedTabIndex, from = d.previousIndex;
         if (!bar || !bar.classList || !bar.classList.contains('tabs-viewmenubar')) return;
         if (to == null || from == null || +from < 0 || +to === +from) return;
-        // Emby has made the new tab active by now: it comes back where it was left
-        if (docScroll) docRestore(pageFrame());
         if (reduceMotion || !window.MutationObserver) return;
         var view = document.querySelector('.view.withTabs:not(.hide)');
         if (!view) return;
@@ -1090,15 +1027,7 @@
         if (act && card.contains(act) && act.getAttribute('data-action') !== 'link') return; // play, menu...
         var it = cardItem(card);
         if (!it) return;
-        if (isPhone()) {
-            if (!card.matches('.mui-gs-tile, .mui-series-cover') && ignorePhoneCard(it.Id)) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                return;
-            }
-            flyFrom = { id: it.Id, type: it.Type || card.getAttribute('data-type') || card.getAttribute('data-itemtype') };
-            return;
-        }
+        if (isPhone()) return;
         var media = mediaOf(card), src = pictureOf(media);
         if (!src) return;
         var r = media.getBoundingClientRect();
@@ -1119,12 +1048,8 @@
         var view = e.target;
         if (!view || !view.classList) return;
         if (view.__muiRelease) view.__muiRelease(true);
-        if (view.__muiPhoneEntry) { view.__muiPhoneEntry.cancel(); view.__muiPhoneEntry = null; }
-        if (view.__muiPhoneVideo) view.__muiPhoneVideo.closeOverlays();
         if (view.__muiCancelTabEnter) view.__muiCancelTabEnter();
         stopTabSlide(view);
-        // phones: where the page was left, for when it comes back (see "the document scrolls")
-        if (docScroll && view.classList.contains('page')) docSave(pageFrame(view));
         if (!view.classList.contains('itemView')) return;
         flyBack = posterSpot(view);
         rememberHero(view);
@@ -1694,6 +1619,8 @@
     // Crossfades to url (kind 'lib' or 'item'). A change that comes in while a crossfade runs waits for it, so a
     // layer never swaps its picture while it is still fading out.
     function setPageBg(url, kind) {
+        // phones: no blurred art behind pages (two full-screen blurred layers cost every frame of a scroll)
+        if (isPhone()) url = null;
         var want = url ? kind + '|' + url : null;
         if (want === bgWant) return;
         bgWant = want;
@@ -1727,11 +1654,8 @@
         probe.src = url;
     }
     // the colour of the top edge of the page's art, as dim as the page shows it, for the browser's bars
-    var themeMeta = null, themeDefault = null, barArt = null;
+    var themeMeta = null, themeDefault = null;
     function barColour(img, dim) {
-        // phone video details show their artwork sharp at the top, far brighter than the blurred page art: while it
-        // shows, the bars take its colour, so the status bar runs on into it instead of ending in a dark band
-        if (barArt && barArt.active()) { img = barArt.img; dim = barArt.dim; }
         if (!themeMeta) {
             themeMeta = document.querySelector('meta[name="theme-color"]');
             if (!themeMeta) { themeMeta = document.createElement('meta'); themeMeta.name = 'theme-color'; document.head.appendChild(themeMeta); }
@@ -1752,8 +1676,6 @@
             } catch (e) { }
         }
         if (themeMeta.getAttribute('content') !== colour) themeMeta.setAttribute('content', colour);
-        // the page background and the layers at the screen's edges, which Safari extends into its bars
-        root.style.setProperty('--mui-bar', colour);
     }
     // average brightness (0..1) of a loaded image, from a 16x9 copy
     function lumaOf(img) {
@@ -1832,6 +1754,7 @@
         if (r.path.indexOf('item') === 0 && r.params.id) { updateItemPage(view, r); return; }
         ++itemToken;
         root.classList.remove('mui-videoitem', 'mui-haslogo-page');
+        if (isPhone()) { setPageBg(null); return; }
         // the search page comes back with the art of its first match
         if (r.path === 'search' && view && view.__muiArt) { setPageBg(view.__muiArt, 'lib'); return; }
         if (!artPage) { setPageBg(null); return; }
@@ -1839,25 +1762,12 @@
         // rested on)
         if (view && view.__muiArt) {
             setPageBg(view.__muiArt, 'lib');
-            if (!isPhone()) return;
+            return;
         }
         libraryArt(lib ? pid : null).then(function (urls) {
             if (token !== artToken || !urls.length) return;
             if (view && !view.__muiArt) view.__muiArt = urls[0]; // the banner's first picture: its picks are shuffled already
             setPageBg(view && view.__muiArt || urls[0], 'lib');
-            if (!view || !isPhone() || reduceMotion || urls.length < 2) return;
-            function rotate() {
-                if (token !== artToken || !view.isConnected || view.classList.contains('hide') || !isPhone()) return;
-                if (!document.hidden && !root.classList.contains('mui-onspotlight')) {
-                    var choices = urls.filter(function (url) { return url !== view.__muiArt; });
-                    if (choices.length) {
-                        view.__muiArt = choices[Math.floor(Math.random() * choices.length)];
-                        setPageBg(view.__muiArt, 'lib');
-                    }
-                }
-                setTimeout(rotate, SLIDE_MS);
-            }
-            setTimeout(rotate, SLIDE_MS);
         }, function () { });
     }
     // The banner's current picture lights the page behind it, so the banner fades into its own art. Skipped while
@@ -1943,7 +1853,6 @@
             if (token !== itemToken) return;
             // Scope the phone album header by item type, independently of Album Tint or available artwork.
             if (view) view.classList.toggle('mui-albumpage', item.Type === 'MusicAlbum');
-            if (view && VIDEO_TYPES[item.Type]) phoneVideoDetails(view, item);
             if (item.Type === 'MusicArtist') { clear(); artistPage(view, item, token); return; }
             if (!VIDEO_TYPES[item.Type]) { clear(); return; }
             var bd = backdropOf(item), logo = logoOf(item);
@@ -1963,778 +1872,6 @@
                 });
             });
         }, function () { if (token === itemToken) clear(); });
-    }
-
-    // ---------- Phone video details: keep the native season navigation and preview episodes in place ----------
-
-    function phoneEpisodeClick(e) {
-        if (!isPhone() || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return false;
-        if (e.target.closest('button[data-action]:not([data-action="link"]),.cardOverlayButton,.cardOverlayFab-primary,.multiSelectCheckbox')) return false;
-        var card = e.target.closest('.mui-phone-episode');
-        var view = card && card.closest('.itemView'), state = view && view.__muiPhoneVideo;
-        var item = state && cardItem(card);
-        if (!item || !item.Id || (item.Type && item.Type !== 'Episode')) return false;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        state.select(item, card);
-        return true;
-    }
-
-    function phoneVideoDetails(view, base) {
-        if (!isPhone()) return;
-        var nativeTop = view.querySelector('.topDetailsContainer');
-        if (!nativeTop || !view.contains(nativeTop)) return;
-        if (view.__muiPhoneVideo && view.__muiPhoneVideo.baseId === base.Id) {
-            view.__muiPhoneVideo.sync();
-            return;
-        }
-        if (view.__muiPhoneVideo) view.__muiPhoneVideo.destroy();
-        var panel = el('section', 'mui-phone-video-head');
-        var art = el('div', 'mui-phone-video-art');
-        var body = el('div', 'mui-phone-video-body');
-        var badge = el('img', 'mui-phone-video-logo');
-        badge.alt = base.SeriesName || base.Name || '';
-        badge.hidden = true;
-        var title = el('h1', 'mui-phone-video-title');
-        var facts = el('p', 'mui-phone-video-facts secondaryText');
-        var genres = el('p', 'mui-phone-video-genres secondaryText');
-        var play = button(L('播放', 'Play'), 'play_arrow', 'mui-phone-video-play');
-        play.appendChild(el('span', '', L('播放', 'Play')));
-        var actions = el('div', 'mui-phone-video-actions');
-        var watched = button(L('已播放', 'Watched'), 'check_circle_outline');
-        var favorite = button(L('收藏', 'Favorite'), 'favorite_border');
-        actions.append(watched, favorite);
-        if (SETTINGS.externalPlayerMenu === true) {
-            var openWith = button(L('用其他播放器打开', 'Open in another player'), 'open_in_new', null, L('外部播放', 'Open in'));
-            openWith.setAttribute('aria-haspopup', 'dialog');
-            openWith.onclick = function () {
-                var item = selected;
-                openWithMenu(openWith, function () {
-                    return { item: item, mediaSourceId: selects[0].value || null, subtitleStreamIndex: selects[2].value !== '' ? selects[2].value : null };
-                });
-            };
-            actions.appendChild(openWith);
-        }
-        var specs = [
-            ['.selectSource', 'movie', L('版本', 'Version')],
-            ['.selectAudio', 'headphones', L('音频', 'Audio')],
-            ['.selectSubtitles', 'subtitles', L('字幕', 'Subtitles')]
-        ];
-        var safariPicker = /Version\/[\d.]+.*Safari\//i.test(navigator.userAgent) &&
-            !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|Edg\/|OPiOS|YaBrowser|DuckDuckGo|GSA\//i.test(navigator.userAgent);
-        var pickerButtons = [];
-        var menu = null, menuAnchor = null, reader = null;
-        var selects = specs.map(function (spec, index) {
-            var control = el('label', 'mui-phone-video-control');
-            control.setAttribute('data-label', spec[2]);
-            if (safariPicker) control.appendChild(icon(spec[1]));
-            else {
-                control = button(spec[2], spec[1]);
-                control.setAttribute('aria-haspopup', 'listbox');
-                control.onclick = function () { openPicker(index, control); };
-                pickerButtons[index] = control;
-            }
-            var select = el('select');
-            select.setAttribute('aria-label', spec[2]);
-            select.title = spec[2];
-            select.addEventListener('pointerdown', function () { select.classList.add('mui-pointer-focus'); });
-            select.addEventListener('blur', function () { select.classList.remove('mui-pointer-focus'); });
-            if (safariPicker) control.appendChild(select);
-            else select.hidden = true;
-            actions.appendChild(control);
-            return select;
-        });
-        var overview = el('button', 'mui-phone-video-overview');
-        var overviewText = el('span', 'mui-phone-video-overview-text');
-        overview.appendChild(overviewText);
-        overview.type = 'button';
-        overview.setAttribute('aria-haspopup', 'dialog');
-        overview.onclick = openOverview;
-        var status = el('div', 'mui-phone-video-status secondaryText');
-        status.setAttribute('role', 'status');
-        body.append(badge, title, facts, genres, play, actions, overview, status);
-        panel.append(art, body);
-        nativeTop.before(panel);
-        view.classList.add('mui-phone-video');
-        var seriesDetail = /^(Series|Season|Episode)$/.test(base.Type);
-        view.classList.toggle('mui-phone-series-detail', seriesDetail);
-        var seriesBackdrop = seriesDetail && backdropOf(base);
-        var activeSeason = null, seasonRequest = 0, seasonMenuOpen = false, ring, ringX = 0;
-        var railResize = null, railWidth = 0;
-        var episodeCards = new Map(), currentCard = null, pendingId = null;
-        var selected = base, selection = 0, imageRequest = 0, timer, observer, rail, sources = [];
-        var baseLogo = logoOf(base);
-        var currentArt = '', wantedArt = '', artFade, titleFade, destroyed = false, pending = false;
-        var seriesGenres = base.Genres || [];
-        if (base.SeriesId && (!seriesGenres.length || !seriesBackdrop || !baseLogo)) getItem(base.SeriesId).then(function (series) {
-            if (destroyed) return;
-            if (!seriesGenres.length) seriesGenres = series.Genres || [];
-            seriesBackdrop = seriesBackdrop || backdropOf(series);
-            baseLogo = baseLogo || logoOf(series);
-            if (active()) render(selected);
-        }).catch(function () {});
-        var state = view.__muiPhoneVideo = { baseId: base.Id, select: selectEpisode, sync: sync, destroy: destroy,
-            closeOverlays: closeOverlays, openCommands: openCommands };
-        syncPhoneVideoHeader();
-
-        function openCommands(anchor) {
-            var a = api(), item = selected;
-            if (!a) return;
-            Promise.all([a.getCurrentUser(), Emby.importModule('./modules/itemcontextmenu.js')]).then(function (results) {
-                if (!active() || selected !== item) return;
-                return (results[1].default || results[1]).show({ items: [item], user: results[0],
-                    positionTo: anchor, positionY: 'below', positionX: 'right', open: false, play: false,
-                    playFromBeginning: true, showSeason: true, showSeries: true, share: true, edit: true, editImages: true
-                });
-            }).catch(function () {});
-        }
-
-        function button(label, glyph, cls, caption) {
-            var b = el('button', cls || 'mui-phone-video-control');
-            b.type = 'button';
-            b.setAttribute('aria-label', label);
-            b.title = label;
-            if (!cls) b.setAttribute('data-label', caption || label);
-            b.appendChild(icon(glyph));
-            return b;
-        }
-        function closeMenu(restoreFocus) {
-            if (!menu) return;
-            menu.remove();
-            menu = null;
-            document.removeEventListener('pointerdown', dismissMenu, true);
-            document.removeEventListener('keydown', dismissMenu, true);
-            window.removeEventListener('scroll', dismissMenu, true);
-            window.removeEventListener('resize', dismissMenu);
-            menuAnchor.setAttribute('aria-expanded', 'false');
-            if (restoreFocus) menuAnchor.focus({ preventScroll: true });
-        }
-        function dismissMenu(event) {
-            if (event.type === 'keydown' && event.key !== 'Escape') return;
-            if (event.type === 'pointerdown' && (menu.contains(event.target) || menuAnchor.contains(event.target))) return;
-            if (event.type === 'scroll' && menu.contains(event.target)) return;
-            if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
-            closeMenu(event.key === 'Escape');
-        }
-        // Anchored list of options (track versions, audio, subtitles, seasons): one menu for every picker.
-        function openListMenu(anchor, label, rows, choose) {
-            if (menu && menuAnchor === anchor) { closeMenu(true); return; }
-            closeMenu(false);
-            menuAnchor = anchor;
-            menu = el('div', 'mui-phone-track-menu');
-            menu.setAttribute('role', 'listbox');
-            menu.setAttribute('aria-label', label);
-            anchor.setAttribute('aria-expanded', 'true');
-            rows.forEach(function (row) {
-                var item = el('button', '', row.label);
-                item.type = 'button';
-                item.setAttribute('role', 'option');
-                item.setAttribute('aria-selected', !!row.selected);
-                item.onclick = function () {
-                    choose(row.value);
-                    closeMenu(true);
-                };
-                menu.appendChild(item);
-            });
-            document.body.appendChild(menu);
-            var rect = anchor.getBoundingClientRect();
-            var viewport = window.visualViewport;
-            var right = viewport ? viewport.offsetLeft + viewport.width : document.documentElement.clientWidth;
-            var bottom = viewport ? viewport.offsetTop + viewport.height : innerHeight;
-            var left = viewport ? viewport.offsetLeft : 0;
-            var top = viewport ? viewport.offsetTop : 0;
-            menu.style.maxWidth = Math.max(0, right - left - 16) + 'px';
-            menu.style.maxHeight = Math.max(0, bottom - top - 16) + 'px';
-            menu.style.left = Math.max(left + 8, Math.min(rect.left, right - menu.offsetWidth - 8)) + 'px';
-            menu.style.top = Math.max(top + 8, Math.min(rect.bottom + 4, bottom - menu.offsetHeight - 8)) + 'px';
-            popAnchor = rect;
-            morphPopover(menu);
-            document.addEventListener('pointerdown', dismissMenu, true);
-            document.addEventListener('keydown', dismissMenu, true);
-            window.addEventListener('scroll', dismissMenu, true);
-            window.addEventListener('resize', dismissMenu);
-            if (anchor.matches(':focus-visible')) {
-                (menu.querySelector('[aria-selected="true"]') || menu.firstElementChild).focus({ preventScroll: true });
-            }
-        }
-        function openPicker(index, anchor) {
-            var select = selects[index];
-            if (select.disabled) return;
-            openListMenu(anchor, specs[index][2], Array.prototype.map.call(select.options, function (option) {
-                return { value: option.value, label: option.label, selected: option.selected };
-            }), function (value) {
-                select.value = value;
-                select.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-        }
-        var dialogHelper;
-        function closeOverlays() {
-            closeMenu(false);
-            if (reader && dialogHelper) dialogHelper.close(reader);
-        }
-        function openOverview() {
-            if (overviewText.scrollHeight <= overviewText.clientHeight + 1 || reader) return;
-            Emby.importModule('./modules/dialoghelper/dialoghelper.js').then(function (mod) {
-                if (!active() || reader) return;
-                dialogHelper = mod.default || mod;
-                var content = el('div', 'mui-phone-overview-reader');
-                content.setAttribute('role', 'dialog');
-                content.setAttribute('aria-label', L('简介', 'Overview'));
-                var close = button(L('关闭', 'Close'), 'close', 'mui-phone-reader-close');
-                content.append(close, el('p', '', overviewText.textContent));
-                reader = dialogHelper.createDialog({ dialog: content, autoLowResLayout: false,
-                    blurBackground: true, removeOnClose: true, swipeClose: false });
-                // Emby only enables dialog history on TV by default.
-                if (window.navigation) reader.setAttribute('data-history', 'true');
-                close.onclick = function () { dialogHelper.close(content); };
-                content.addEventListener('close', function () {
-                    reader = null;
-                    if (active()) overview.focus({ preventScroll: true });
-                }, { once: true });
-                dialogHelper.open(content);
-            }).catch(function () { status.textContent = L('无法打开简介。', 'Could not open overview.'); });
-        }
-        function active() {
-            return !destroyed && view.isConnected && !view.classList.contains('hide') && isPhone();
-        }
-        function setArt(url) {
-            if (!url || url === wantedArt) return;
-            wantedArt = url;
-            var token = ++imageRequest;
-            if (url === currentArt) return;
-            state.waitingForArt = !currentArt;
-            var img = el('img');
-            img.alt = '';
-            img.decoding = 'async';
-            img.onerror = function () {
-                if (token !== imageRequest) return;
-                wantedArt = currentArt;
-                state.waitingForArt = false;
-            };
-            img.onload = async function () {
-                // Keep the current blend intact if another episode is picked during the fade.
-                if (artFade) await artFade.finished.catch(function () {});
-                if (destroyed || token !== imageRequest) return;
-                state.waitingForArt = false;
-                currentArt = url;
-                barArt = { img: img, dim: seriesDetail ? .9 : .78, active: active };
-                barColour(img);
-                var old = art.lastElementChild;
-                art.appendChild(img);
-                panel.classList.add('mui-phone-video-hasart');
-                if (old && img.animate && !reduceMotion) {
-                    artFade = img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1100, easing: 'ease' });
-                    await artFade.finished.catch(function () {});
-                    old.remove();
-                } else if (old) old.remove();
-            };
-            img.src = url;
-        }
-        function artUrlFor(item) {
-            var bd = seriesBackdrop || backdropOf(item) || backdropOf(base);
-            if (seriesDetail && bd) return imgUrl(bd.id, 'Backdrop', bd.tag, 960, 85, 0);
-            if (item.Type === 'Episode' && item.ImageTags && item.ImageTags.Primary) {
-                return imgUrl(item.Id, 'Primary', item.ImageTags.Primary, 960, 85);
-            }
-            return bd ? imgUrl(bd.id, 'Backdrop', bd.tag, 960, 85, 0) :
-                item.ImageTags && item.ImageTags.Primary ? imgUrl(item.Id, 'Primary', item.ImageTags.Primary, 720, 85) : '';
-        }
-        function rotateArt() {
-            clearTimeout(timer);
-            if (destroyed || seriesDetail || reduceMotion) return;
-            var tags = selected.BackdropImageTags;
-            var id = selected.Id;
-            if (!tags || !tags.length) {
-                tags = selected.ParentBackdropImageTags;
-                id = selected.ParentBackdropItemId;
-            }
-            if (!id || !tags || tags.length < 2) return;
-            timer = setTimeout(function () {
-                if (!view.isConnected) { destroy(); return; }
-                if (active() && !document.hidden) {
-                    var choices = tags.map(function (tag, i) { return imgUrl(id, 'Backdrop', tag, 960, 85, i); })
-                        .filter(function (url) { return url !== currentArt; });
-                    if (choices.length) setArt(choices[Math.floor(Math.random() * choices.length)]);
-                }
-                rotateArt();
-            }, SLIDE_MS);
-        }
-        function markButtons() {
-            var data = selected.UserData || {};
-            var watchedKey = selected.Id + ':Played', favoriteKey = selected.Id + ':IsFavorite';
-            var played = pendingButtons.has(watchedKey) ? pendingButtons.get(watchedKey) : !!data.Played;
-            var liked = pendingButtons.has(favoriteKey) ? pendingButtons.get(favoriteKey) : !!data.IsFavorite;
-            watched.setAttribute('aria-pressed', played);
-            favorite.setAttribute('aria-pressed', liked);
-            watched.setAttribute('aria-busy', pendingButtons.has(watchedKey));
-            favorite.setAttribute('aria-busy', pendingButtons.has(favoriteKey));
-            watched.firstChild.textContent = played ? 'check_circle' : 'check_circle_outline';
-            favorite.firstChild.textContent = liked ? 'favorite' : 'favorite_border';
-            watched.firstChild.classList.toggle('md-icon-fill', played);
-            favorite.firstChild.classList.toggle('md-icon-fill', liked);
-            var card = episodeCards.get(String(selected.Id));
-            if (card) card.dataset.played = played;
-        }
-        function markEpisode(id) {
-            var card = episodeCards.get(String(id));
-            if (currentCard === card) return;
-            if (currentCard) currentCard.removeAttribute('aria-current');
-            if (card) card.setAttribute('aria-current', 'true');
-            currentCard = card;
-            // centerEpisode moves the outline; a selection it doesn't follow has no card to outline
-            if (ring && !card) ring.hidden = true;
-        }
-        function setRing(x) {
-            ringX = x;
-            ring.style.transform = 'translate3d(' + x + 'px,0,0)';
-        }
-        // the strip position that centers a card (the first card keeps the leading inset), in the strip's own
-        // scroll coordinates: offsetLeft and scrollLeft share them in both directions (RTL scrolls to negatives)
-        function stripTarget(strip, card) {
-            var range = strip.scrollWidth - strip.clientWidth;
-            var rtl = getComputedStyle(strip).direction === 'rtl';
-            var left = card === strip.firstElementChild ? 0 : card.offsetLeft + (card.offsetWidth - strip.clientWidth) / 2;
-            return Math.max(rtl ? -range : 0, Math.min(rtl ? 0 : range, left));
-        }
-        function setText(node, value) {
-            if (node.textContent !== value) node.textContent = value;
-        }
-        var pendingButtons = new Map();
-        function render(item, initial) {
-            // Episode text and track facts can take a different number of lines. Keep a rail
-            // already being browsed in place while its header reflows, without padding out
-            // missing text or moving the viewport when it is still at the top.
-            var railTop = null;
-            if (!initial && rail && view.closest('html.mui-docscroll') && docY() > 0) {
-                var bounds = rail.getBoundingClientRect();
-                if (bounds.bottom > 0 && bounds.top < window.innerHeight) railTop = bounds.top;
-            }
-            var logo = logoOf(item) || baseLogo;
-            if (logo) {
-                var url = imgUrl(logo.id, 'Logo', logo.tag, 480, 90);
-                if (badge.getAttribute('src') !== url) {
-                    badge.hidden = false;
-                    badge.classList.add('mui-logo-loading');
-                    badge.onload = function () {
-                        badge.classList.remove('mui-logo-loading');
-                        // a logo drawn in black (some are) all but vanished on the dark page and dark art: it is
-                        // shown white instead
-                        badge.classList.toggle('mui-logo-dark', logoLuma(badge) < .2);
-                    };
-                    badge.onerror = function () { badge.hidden = true; };
-                    badge.src = url;
-                }
-            } else badge.hidden = true;
-            var number = item.Type === 'Episode' && item.IndexNumber != null;
-            var episodeNumber = number ? String(item.IndexNumber).padStart(2, '0') : '';
-            var isSpecial = item.ParentIndexNumber === 0 || activeSeason?.IndexNumber === 0;
-            var name = (isSpecial && number ? L('特别篇 · ', 'Specials · ') : number ? L('第 ' + (item.ParentIndexNumber == null ? '?' : item.ParentIndexNumber) + ' 季 · 第 ' +
-                episodeNumber + ' 集 · ', 'S' + (item.ParentIndexNumber == null ? '?' : item.ParentIndexNumber) +
-                ' · E' + episodeNumber + ' · ') : '') + item.Name;
-            if (title.textContent !== name) {
-                var animateTitle = !initial && title.textContent && !reduceMotion && title.animate;
-                title.textContent = name;
-                if (titleFade) titleFade.cancel();
-                if (animateTitle) titleFade = title.animate([
-                    { filter: 'blur(3px)', opacity: .55 }, { filter: 'blur(0)', opacity: 1 }
-                ], { duration: 260, easing: EASE });
-            }
-            var minutes = item.RunTimeTicks && Math.round(item.RunTimeTicks / 600000000);
-            var date = item.PremiereDate && new Date(item.PremiereDate);
-            var source = sources.find(function (s) { return s.Id === selects[0].value; });
-            var stream = source && (source.MediaStreams || []).find(function (s) { return s.Type === 'Video'; });
-            setText(facts, [minutes && L(minutes + ' 分钟', minutes + ' min'),
-                date && !isNaN(date) ? date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : item.ProductionYear,
-                stream && stream.DisplayTitle].filter(Boolean).join('  ·  '));
-            setText(genres, (item.Genres && item.Genres.length ? item.Genres : seriesGenres).slice(0, 4).join('  ·  '));
-            setText(overviewText, stripTags(base.Type === 'Series' && base.Overview || item.Overview));
-            overview.hidden = !overviewText.textContent;
-            setArt(artUrlFor(item));
-            markButtons();
-            markEpisode(pendingId || item.Id);
-            // Text above the strip reflowed: keep a resting outline on its card.
-            if (ring && currentCard && !ring.hidden && Math.abs(ringX - currentCard.offsetLeft) >= 1) {
-                setRing(currentCard.offsetLeft);
-            }
-            if (railTop !== null) {
-                var shift = rail.getBoundingClientRect().top - railTop;
-                if (Math.abs(shift) >= 1) docScrollTo(docY() + shift);
-            }
-            rotateArt();
-        }
-        // The outline jumps straight onto the tapped card; only the strip glides to center it (the outline
-        // rides along with its card). Two curves for the same move looked like the outline overshooting.
-        function centerEpisode(card, immediate) {
-            if (!card || !card.isConnected || !ring) return;
-            var strip = card.closest('.mui-phone-episode-strip');
-            if (!strip || !strip.clientWidth) return;
-            ring.hidden = false;
-            setRing(card.offsetLeft);
-            strip.scrollTo({ left: stripTarget(strip, card), behavior: immediate || reduceMotion ? 'instant' : 'smooth' });
-        }
-        function options(select, values, value) {
-            var key = JSON.stringify(values);
-            if (select.__muiOptions !== key) {
-                select.__muiOptions = key;
-                select.replaceChildren.apply(select, values.map(function (v) { return new Option(v[1], v[0]); }));
-            }
-            if (value != null && values.some(function (v) { return String(v[0]) === String(value); })) select.value = value;
-            select.disabled = values.length < 2;
-            var proxy = pickerButtons[selects.indexOf(select)];
-            if (proxy) proxy.disabled = select.disabled;
-        }
-        function sync() {
-            if (selected.Id !== base.Id || destroyed) return;
-            var nativeItem = view.controller && view.controller.currentItem;
-            if (nativeItem && nativeItem.Id === base.Id) selected = nativeItem;
-            specs.forEach(function (spec, i) {
-                var native = view.querySelector(spec[0]);
-                options(selects[i], native ? Array.prototype.map.call(native.options, function (o) {
-                    return [o.value, o.label];
-                }) : [], native && native.value);
-            });
-            sources = view.controller && view.controller._currentPlaybackMediaSources || [];
-            var primary = view.querySelector('.btnResume:not(.hide), .btnMainPlay:not(.hide)');
-            var label = primary && (primary.getAttribute('aria-label') || primary.title);
-            play.lastChild.textContent = label || L('播放', 'Play');
-            play.setAttribute('aria-label', play.lastChild.textContent);
-            play.disabled = !primary;
-            var nativeWatch = view.querySelector('.btnPlaystate:not(.hide)');
-            var nativeFavorite = view.querySelector('.btnUserRating:not(.hide)');
-            watched.disabled = !nativeWatch;
-            favorite.disabled = !nativeFavorite;
-            render(selected);
-        }
-        function tracks() {
-            var source = sources.find(function (s) { return s.Id === selects[0].value; }) || sources[0];
-            var streams = source && source.MediaStreams || [];
-            var audio = streams.filter(function (s) { return s.Type === 'Audio'; });
-            var subs = streams.filter(function (s) { return s.Type === 'Subtitle'; });
-            function names(list) { return list.map(function (s) { return [s.Index, s.DisplayTitle || s.Title || s.Language || s.Codec || s.Index]; }); }
-            options(selects[1], names(audio), source && source.DefaultAudioStreamIndex);
-            options(selects[2], [[-1, L('关', 'Off')]].concat(names(subs)), source && source.DefaultSubtitleStreamIndex != null ? source.DefaultSubtitleStreamIndex : -1);
-        }
-        selects.forEach(function (select, i) {
-            select.addEventListener('change', function () {
-                if (selected.Id === base.Id) {
-                    var native = view.querySelector(specs[i][0]);
-                    if (native) { native.value = select.value; native.dispatchEvent(new Event('change', { bubbles: true })); }
-                    sync();
-                } else if (i === 0) { tracks(); render(selected); }
-            });
-        });
-        function selectEpisode(item, card, initial) {
-            if (item.Id === selected.Id && !pending) { centerEpisode(card, false); return; }
-            if (item.Id === pendingId) return;
-            closeOverlays();
-            if (!seriesBackdrop) {
-                ++imageRequest;
-                wantedArt = currentArt;
-                state.waitingForArt = false;
-            }
-            var token = ++selection;
-            pendingId = item.Id;
-            markEpisode(item.Id);
-            centerEpisode(card, initial);
-            if (item.Id === base.Id) {
-                pending = false;
-                pendingId = null;
-                play.removeAttribute('aria-busy');
-                status.textContent = '';
-                selected = base;
-                sync();
-                return;
-            }
-            pending = true;
-            play.setAttribute('aria-busy', 'true');
-            status.textContent = '';
-            return getItem(item.Id).then(function (full) {
-                if (!active() || token !== selection) return;
-                if (full.Type !== 'Episode') throw new Error('Not an episode');
-                var seriesId = base.Type === 'Series' ? base.Id : base.SeriesId;
-                if (seriesId && full.SeriesId && String(full.SeriesId) !== String(seriesId)) throw new Error('Different series');
-                return Emby.importModule('./modules/common/playback/playbackmanager.js').then(function (p) {
-                    return (p.default || p).getPlaybackMediaSources(full);
-                }).catch(function () {
-                    return full.MediaSources || [];
-                }).then(function (list) {
-                    if (!active() || token !== selection) return;
-                    selected = full;
-                    sources = list || [];
-                    play.disabled = watched.disabled = favorite.disabled = false;
-                    play.lastChild.textContent = L('播放', 'Play');
-                    play.setAttribute('aria-label', play.lastChild.textContent);
-                    options(selects[0], sources.map(function (s) {
-                        var name = s.Name || s.Id;
-                        var prefix = full.Name + ' - ';
-                        return [s.Id, SETTINGS.shortVersionNames !== false && name.indexOf(prefix) === 0 ? name.slice(prefix.length) : name];
-                    }));
-                    tracks();
-                    render(full, initial);
-                });
-            }).then(function () {
-                if (token === selection) { pending = false; pendingId = null; play.removeAttribute('aria-busy'); }
-            }).catch(function () {
-                if (token !== selection) return;
-                pending = false;
-                pendingId = null;
-                play.removeAttribute('aria-busy');
-                markEpisode(selected.Id);
-                centerEpisode(currentCard, initial);
-                if (initial) return;
-                status.textContent = L('部分剧集信息未能加载，可重试或打开原详情。', 'Some episode details could not load. Retry or open the original details.');
-                var link = button(L('打开原详情', 'Open original details'), 'open_in_new', 'mui-phone-video-fallback');
-                link.onclick = function () { showItem(item); };
-                status.appendChild(link);
-            });
-        }
-        function toggle(field) {
-            if (pending) return;
-            var item = selected, a = api();
-            if (!a) return;
-            var key = item.Id + ':' + field;
-            if (pendingButtons.has(key)) return;
-            var uid = a.getCurrentUserId(), data = item.UserData || (item.UserData = {});
-            var before = !!data[field], on = !before;
-            pendingButtons.set(key, on);
-            data[field] = on;
-            markButtons();
-            Promise.resolve().then(function () {
-                return field === 'Played' ? (on ? a.markPlayed(uid, [item.Id]) : a.markUnplayed(uid, [item.Id])) :
-                    a.updateFavoriteStatus(uid, [item.Id], on);
-            }).catch(function () {
-                data[field] = before;
-                if (selected.Id === item.Id) status.textContent = L('更新失败，请重试。', 'Could not update. Try again.');
-            }).finally(function () {
-                pendingButtons.delete(key);
-                if (selected.Id === item.Id) {
-                    selected.UserData = selected.UserData || {};
-                    selected.UserData[field] = data[field];
-                    markButtons();
-                }
-            });
-        }
-        watched.onclick = function () { toggle('Played'); };
-        favorite.onclick = function () { toggle('IsFavorite'); };
-        play.onclick = function () {
-            if (pending) return;
-            if (selected.Id === base.Id) {
-                var native = view.querySelector('.btnResume:not(.hide), .btnMainPlay:not(.hide)');
-                if (native) native.click();
-                return;
-            }
-            var item = selected;
-            var opts = { items: [item], startPositionTicks: item.UserData && item.UserData.PlaybackPositionTicks || 0,
-                mediaSourceId: selects[0].value || undefined, audioStreamIndex: selects[1].value || undefined,
-                subtitleStreamIndex: selects[2].value || undefined };
-            Emby.importModule('./modules/common/playback/playbackactions.js').then(function (p) {
-                if (active() && selected === item) return (p.default || p).play(opts);
-            }).catch(function () { status.textContent = L('无法开始播放。', 'Could not start playback.'); });
-        };
-        function destroy() {
-            closeOverlays();
-            destroyed = true;
-            if (barArt && barArt.active === active) barArt = null;
-            ++selection;
-            ++seasonRequest;
-            if (railResize) railResize.disconnect();
-            if (artFade) artFade.cancel();
-            if (titleFade) titleFade.cancel();
-            clearTimeout(timer);
-            if (observer) observer.disconnect();
-            panel.remove();
-            if (rail) rail.remove();
-            view.classList.remove('mui-phone-video', 'mui-phone-rail-ready', 'mui-phone-series-detail', 'mui-phone-series-rail',
-                'mui-phone-rail-synopsis', 'mui-phone-rail-specials');
-        }
-        observer = new MutationObserver(sync);
-        observer.observe(nativeTop, { childList: true, subtree: true, attributes: true,
-            attributeFilter: ['class', 'aria-pressed', 'disabled'] });
-        sync();
-        var seasonId = base.Type === 'Season' ? base.Id : base.SeasonId;
-        var seriesId = base.Type === 'Series' ? base.Id : base.SeriesId;
-        var a = seriesDetail && seriesId && api();
-        if (a) {
-            state.waitingForRail = true;
-            a.getSeasons(seriesId, { UserId: a.getCurrentUserId() }).then(function (result) {
-                var seasons = (result.Items || []).filter(function (season) { return season && season.Id; });
-                var target = seasons.find(function (season) { return String(season.Id) === String(seasonId); }) ||
-                    seasons.find(function (season) { return Number(season.IndexNumber) > 0; }) || seasons[0];
-                if (target) return openSeason(target, seasons, true);
-            }).catch(function () { /* The native lists remain available if the first request fails. */ }).finally(function () {
-                state.waitingForRail = false;
-            });
-        }
-
-        async function openSeason(season, seasons, initial) {
-            if (!active()) return;
-            var request = ++seasonRequest;
-            var result = await a.getEpisodes(seriesId, {
-                SeasonId: season.Id, UserId: a.getCurrentUserId(), Fields: 'Overview', EnableUserData: true
-            });
-            if (!active() || request !== seasonRequest) return;
-            var seen = new Set();
-            var episodes = (result.Items || []).filter(function (item) {
-                if (!item || !item.Id || item.Type && item.Type !== 'Episode' ||
-                    item.SeasonId && String(item.SeasonId) !== String(season.Id) || seen.has(String(item.Id))) return false;
-                seen.add(String(item.Id));
-                return true;
-            });
-            if (!episodes.length && !rail) return;
-            var previous = activeSeason;
-            activeSeason = season;
-            ++selection;
-            pending = false;
-            pendingId = null;
-            play.removeAttribute('aria-busy');
-            status.textContent = '';
-            episodeCards.clear();
-            currentCard = null;
-            var nextRail = el('section', 'mui-phone-episodes');
-            var heading = el('div', 'mui-phone-episode-heading');
-            var label = season.Name || L('剧集', 'Episodes');
-            // Season choice works like the version selector: Safari opens its own picker for a native select,
-            // other browsers get the anchored menu.
-            function seasonFailed() {
-                if (active() && activeSeason === season) status.textContent = L('无法载入这一季，请重试', 'Could not load this season. Try again');
-            }
-            function pickSeason(seasonId) {
-                var next = seasons.find(function (entry) { return String(entry.Id) === String(seasonId); });
-                if (!next || next.Id === season.Id) return;
-                openSeason(next, seasons, false).catch(seasonFailed);
-            }
-            var seasonLabel;
-            if (seasons.length > 1 && safariPicker) {
-                seasonLabel = el('label', 'mui-phone-season-label mui-phone-season-select');
-                seasonLabel.append(document.createTextNode(label), icon('unfold_more'));
-                var seasonSelect = el('select');
-                seasonSelect.setAttribute('aria-label', L('选择季', 'Season'));
-                seasons.forEach(function (entry) {
-                    seasonSelect.appendChild(new Option(entry.Name, entry.Id, false, String(entry.Id) === String(season.Id)));
-                });
-                seasonSelect.addEventListener('pointerdown', function () { seasonSelect.classList.add('mui-pointer-focus'); });
-                seasonSelect.addEventListener('blur', function () { seasonSelect.classList.remove('mui-pointer-focus'); });
-                seasonSelect.addEventListener('change', function () { pickSeason(seasonSelect.value); });
-                seasonLabel.appendChild(seasonSelect);
-            } else if (seasons.length > 1) {
-                seasonLabel = el('button', 'mui-phone-season-label', label);
-                seasonLabel.type = 'button';
-                seasonLabel.setAttribute('aria-haspopup', 'listbox');
-                seasonLabel.setAttribute('aria-label', L('选择季', 'Season'));
-                seasonLabel.appendChild(icon('unfold_more'));
-                seasonLabel.onclick = function () {
-                    openListMenu(seasonLabel, L('选择季', 'Season'), seasons.map(function (entry) {
-                        return { value: entry.Id, label: entry.Name, selected: String(entry.Id) === String(season.Id) };
-                    }), pickSeason);
-                };
-            } else {
-                seasonLabel = el('h2', 'mui-phone-season-label', label);
-            }
-            var allEpisodes = el('button', 'mui-phone-episode-more', L('更多', 'More'));
-            allEpisodes.type = 'button';
-            allEpisodes.disabled = !episodes.length;
-            heading.append(seasonLabel, allEpisodes);
-            nextRail.appendChild(heading);
-            var strip = el('div', 'mui-phone-episode-strip');
-            strip.setAttribute('aria-label', L('剧集', 'Episodes'));
-            episodes.forEach(function (item) {
-                var card = el('button', 'mui-phone-episode');
-                card.type = 'button';
-                card.__muiItem = item;
-                episodeCards.set(String(item.Id), card);
-                card.dataset.played = !!(item.UserData && item.UserData.Played);
-                var img = el('img');
-                img.alt = '';
-                img.loading = 'lazy';
-                img.decoding = 'async';
-                var tag = item.ImageTags && item.ImageTags.Primary;
-                if (tag) img.src = imgUrl(item.Id, 'Primary', tag, 480, 80);
-                card.append(img, el('strong', '', (item.IndexNumber != null ? item.IndexNumber + '. ' : '') + item.Name),
-                    el('span', 'secondaryText', stripTags(item.Overview)));
-                strip.appendChild(card);
-            });
-            ring = el('div', 'mui-phone-episode-ring');
-            ring.hidden = true;
-            ring.setAttribute('aria-hidden', 'true');
-            strip.appendChild(ring);
-            nextRail.appendChild(strip);
-            // A new width (the phone turned, the 42% cards resized) moves every card: the outline follows its
-            // card and the current episode is centered again.
-            if (railResize) railResize.disconnect();
-            railWidth = 0;
-            if (window.ResizeObserver) {
-                railResize = new ResizeObserver(function () {
-                    var width = strip.clientWidth;
-                    if (!width || width === railWidth) return;
-                    var first = !railWidth;
-                    railWidth = width;
-                    if (!first && currentCard && currentCard.parentElement === strip && !ring.hidden) centerEpisode(currentCard, true);
-                });
-                railResize.observe(strip);
-            }
-            allEpisodes.onclick = function () {
-                showRailMenu(allEpisodes, episodes, selected.Id, function (item) {
-                    selectEpisode(item, episodeCards.get(String(item.Id)));
-                });
-            };
-            if (rail) rail.replaceWith(nextRail);
-            else panel.after(nextRail);
-            rail = nextRail;
-            // Another season slides in from its side of the season order, like a tab.
-            if (previous && previous !== season && !reduceMotion && strip.animate) {
-                var step = seasons.indexOf(season) > seasons.indexOf(previous) ? 1 : -1;
-                if (getComputedStyle(strip).direction === 'rtl') step = -step;
-                strip.animate([{ opacity: 0, transform: 'translate3d(' + step * 28 + 'px,0,0)' }, { opacity: 1, transform: 'none' }],
-                    { duration: 300, easing: EASE });
-            }
-            view.classList.add('mui-phone-rail-ready', 'mui-phone-series-rail');
-            view.classList.toggle('mui-phone-rail-specials', seasons.some(function (entry) { return entry.IndexNumber === 0; }));
-            view.classList.toggle('mui-phone-rail-synopsis', !!base.Overview || episodes.some(function (item) { return !!item.Overview; }));
-            var first = initial && episodes.find(function (item) { return String(item.Id) === String(base.Id); }) || episodes[0];
-            if (first) {
-                var card = episodeCards.get(String(first.Id));
-                if (first.Id !== selected.Id) return selectEpisode(first, card, true);
-                render(selected, true);
-                centerEpisode(card, true);
-            } else {
-                selected = season;
-                sources = [];
-                play.disabled = watched.disabled = favorite.disabled = true;
-                selects.forEach(function (select) { options(select, []); });
-                render(season, true);
-                status.textContent = L('这一季暂无剧集', 'No episodes in this season');
-            }
-        }
-
-        function showRailMenu(anchor, items, current, choose) {
-            if (!items || !items.length || seasonMenuOpen) return;
-            seasonMenuOpen = true;
-            Emby.importModule('./modules/actionsheet/actionsheet.js').then(function (mod) {
-                if (!active()) return;
-                return (mod.default || mod).show({ positionTo: anchor, positionY: 'above', hasItemSelectionState: true,
-                    items: items.map(function (item) { return { id: String(item.Id), name: item.Name, selected: String(item.Id) === String(current) }; })
-                }).then(function (id) {
-                    var item = items.find(function (entry) { return String(entry.Id) === String(id); });
-                    if (item && active() && anchor.isConnected) choose(item);
-                });
-            }).catch(function () {}).finally(function () { seasonMenuOpen = false; });
-        }
-    }
-
-    function syncPhoneVideoHeader() {
-        document.querySelectorAll('.skinHeader:not(.videoOsdHeader) .headerSearchButton').forEach(function (search) {
-            if (search.parentElement.querySelector('.mui-phone-header-more')) return;
-            var button = el('button', 'headerButton mui-phone-header-more');
-            button.type = 'button';
-            button.setAttribute('aria-label', L('更多', 'More'));
-            button.setAttribute('aria-haspopup', 'dialog');
-            button.appendChild(icon('more_horiz'));
-            button.onclick = function () {
-                var view = document.querySelector('.itemView.mui-phone-video:not(.hide)');
-                if (view && view.__muiPhoneVideo) view.__muiPhoneVideo.openCommands(button);
-            };
-            search.after(button);
-        });
     }
 
     // ---------- artist pages: photo (or latest cover) as a rounded square, blurred art behind, about section ----------
@@ -2884,7 +2021,8 @@
                     }
                 }
             }
-            if (!own && src) {
+            // phones show Emby's own backdrop at the top of the page: no second, hidden copy to download
+            if (!own && src && !isPhone()) {
                 own = el('div', 'mui-hero');
                 own.dataset.id = item.Id;
                 var img = el('img');
@@ -2921,13 +2059,13 @@
         var state = view.__muiParallax = { hero: hero, frame: 0 };
         function apply() {
             state.frame = 0;
-            var st = docScroll ? docY() : view.scrollTop, h = state.hero.offsetHeight || 1;
+            var st = view.scrollTop, h = state.hero.offsetHeight || 1;
             if (st > h * 1.2) { state.hero.style.opacity = '0'; return; }
             state.hero.style.transform = reduceMotion ? '' : 'translate3d(0,' + (st * 0.38).toFixed(1) + 'px,0)';
             state.hero.style.opacity = Math.max(0, 1 - st / (h * 0.9)).toFixed(3);
         }
         view.addEventListener('scroll', function () {
-            if ((!isPhone() || !view.__muiPhoneVideo) && !state.frame) state.frame = requestAnimationFrame(apply);
+            if (!isPhone() && !state.frame) state.frame = requestAnimationFrame(apply);
         }, { passive: true });
         apply();
     }
@@ -3082,61 +2220,6 @@
             proto.setPrefixes = function (prefixes) {
                 var self = this, all = (prefixes || []).slice();
                 var picker = self.options.element;
-                if (!picker.__muiScrub) {
-                    picker.__muiScrub = true;
-                    var pointer, preview, readout, touchCommitUntil = 0;
-                    function pointAt(event) {
-                        var button = Array.from(picker.querySelectorAll('.alphaPickerButton-vertical')).find(function (node) {
-                            var bounds = node.getBoundingClientRect();
-                            var middle = (bounds.top + bounds.bottom) / 2;
-                            return bounds.height && Math.abs(event.clientY - middle) < node.offsetHeight / 2;
-                        });
-                        if (!button || button === preview) return;
-                        if (preview) preview.classList.remove('mui-alpha-preview');
-                        preview = button;
-                        preview.classList.add('mui-alpha-preview');
-                        if (!readout) {
-                            readout = el('div', 'mui-alpha-readout');
-                            readout.setAttribute('aria-hidden', 'true');
-                            document.body.appendChild(readout);
-                        }
-                        readout.textContent = preview.textContent;
-                    }
-                    picker.addEventListener('pointerdown', function (event) {
-                        touchCommitUntil = 0;
-                        var button = event.target.closest('.alphaPickerButton-vertical');
-                        if (!isPhone() || event.pointerType === 'mouse' || !button || pointer != null) return;
-                        pointer = event.pointerId;
-                        picker.setPointerCapture(pointer);
-                        pointAt(event);
-                    });
-                    picker.addEventListener('pointermove', function (event) {
-                        if (pointer === event.pointerId) pointAt(event);
-                    });
-                    function finish(event) {
-                        if (pointer !== event.pointerId) return;
-                        pointer = null;
-                        if (readout) { readout.remove(); readout = null; }
-                        if (preview) {
-                            preview.classList.remove('mui-alpha-preview');
-                            if (event.type === 'pointerup') {
-                                touchCommitUntil = Date.now() + 400;
-                                preview.click();
-                            }
-                        }
-                        preview = null;
-                    }
-                    picker.addEventListener('pointerup', finish);
-                    picker.addEventListener('lostpointercapture', finish);
-                    picker.addEventListener('pointercancel', finish);
-                    picker.addEventListener('click', function (event) {
-                        // WebKit can send a trusted click after the touch has already committed a letter.
-                        if (Date.now() >= touchCommitUntil || !event.isTrusted || !event.detail) return;
-                        touchCommitUntil = 0;
-                        event.preventDefault();
-                        event.stopImmediatePropagation();
-                    }, true);
-                }
                 function apply() {
                     var heads = {}, values = [];
                     all.forEach(function (ch) {
@@ -3421,9 +2504,7 @@
         this.view = this.body = null;
     };
     MuiTab.prototype.scrollToBeginning = function () {
-        if (!this.view) return;
-        if (docScroll) docScrollTo(0, 'smooth');
-        else this.view.scrollTop = 0;
+        if (this.view) this.view.scrollTop = 0;
     };
     MuiTab.prototype.hasFocus = function () { return false; };
     MuiTab.prototype.autoFocus = function () { return false; };
@@ -3495,25 +2576,8 @@
     }
     // Native home rows use the same titles as folder tabs. Their heading links identify the library;
     // album artists and albums in other libraries can share a name, so neither names nor artists scope this.
-    // Phone rows show the library's own name (Emby prefixes "最新" / "Latest") and a blue "更多" at the far end
-    // of the title row instead of the chevron, as in the reference layout.
-    function decorateSectionTitles(scope) {
-        if (!isPhone() || !scope || !scope.querySelectorAll) return;
-        var links = scope.matches && scope.matches('.sectionTitleTextButton') ? [scope] : scope.querySelectorAll('.sectionTitleTextButton');
-        Array.prototype.forEach.call(links, function (link) {
-            var title = link.querySelector('.sectionTitle');
-            if (!title) return;
-            if (title.__muiTitle == null) title.__muiTitle = title.textContent;
-            var short = title.__muiTitle.replace(/^(最新|Latest)\s*/i, '');
-            if (title.textContent !== short) title.textContent = short;
-            link.classList.add('mui-section-more-row');
-            if (!link.querySelector('.mui-section-more')) link.appendChild(el('span', 'mui-section-more', L('更多', 'More')));
-        });
-    }
-
     function homeAlbumTitles(scope) {
         var path = routeInfo().path;
-        if (scope && scope.nodeType === 1) decorateSectionTitles(scope);
         if (!scope || (path !== 'home' && path !== 'home.html') || !FOLDER_TABS.some(function (c) { return !!c.strip; })) return;
         var section = scope.closest && scope.closest('.verticalSection');
         if (section) homeAlbumSectionTitles(section);
@@ -3930,106 +2994,6 @@
         page();
     });
 
-    // ---------- phones: the document scrolls, the way an ordinary site does ----------
-
-    // Safari shrinks its toolbar as a page scrolls, shows the page under the status bar and the toolbar, and goes
-    // back to the top on a tap on the status bar, but only while the document itself scrolls (Chrome on Android
-    // hides its address bar the same way). Emby locks the document and scrolls a container per page instead: the
-    // page itself or its tab, an emby-scroller marked data-bindheader. On phones that container is let out into the
-    // document (modernui.css, html.mui-docscroll) and its scroller is told so: positions, sizes and scrolling go to
-    // the document, and the document's scroll events go on to the container, where Emby's virtual grids and its
-    // header listen. Each page and each tab keeps its own place, as it did in its own container.
-    var FRAME = '.scrollFrameY[data-bindheader="true"]';
-    var docEl = document.scrollingElement || document.documentElement, docScroll = false, docReady = false;
-    function docY(includeOverscroll) {
-        var y = docEl.scrollTop;
-        return includeOverscroll === true ? y : Math.max(0, y);
-    }
-    function docScrollTo(y, behavior) {
-        y = Math.max(0, Math.round(y || 0));
-        try { docEl.scrollTo({ top: y, behavior: behavior || 'instant' }); } catch (e) { docEl.scrollTop = y; }
-    }
-    function docSave(frame) { if (frame) frame.__muiDocY = docY(); }
-    function docRestore(frame) { docScrollTo(frame && frame.__muiDocY || 0); }
-    // what scrolls a page: the page itself, or its active tab (one of Emby's or one of ours)
-    function pageFrame(page) {
-        page = page || document.querySelector('.page:not(.hide):not(.dialog)');
-        if (!page || !page.matches) return null;
-        if (page.matches(FRAME)) return page;
-        return page.querySelector(':scope > .tabContent.is-active') || page.querySelector(':scope > ' + FRAME);
-    }
-    function isDocScroller(s) {
-        var f = s && s.frame;
-        return docScroll && !!f && !(s.options && s.options.horizontal) && f.getAttribute('data-bindheader') === 'true' && !f.closest('.dialog');
-    }
-    // Emby's scroller (smoothscroller.js), for the containers that scroll pages. Scrolling to an element (focus
-    // scrolling, for keyboards and remotes) goes through slideTo and does nothing there; touch doesn't use it.
-    function patchScroller() {
-        return Emby.importModule('./modules/scroller/smoothscroller.js').then(function (m) {
-            var proto = (m && m.default || m).prototype;
-            if (!proto || typeof proto.getScrollTop !== 'function') return false;
-            if (proto.__muiDoc) return true;
-            proto.__muiDoc = true;
-            function over(name, fn) {
-                var own = proto[name];
-                if (typeof own === 'function') proto[name] = function () { return isDocScroller(this) ? fn.apply(this, arguments) : own.apply(this, arguments); };
-            }
-            over('getScrollTop', docY);
-            over('getLastScrollTop', docY);
-            over('getScrollHeight', function () { return docEl.scrollHeight; });
-            // the screen, where the container's box was: Emby's virtual grids measure what is in view against it
-            over('getScrollContainerBoundingClientRect', function () {
-                var f = this.frame.getBoundingClientRect(), h = Math.max(window.innerHeight, docEl.clientHeight);
-                return { left: f.left, right: f.right, width: f.width, x: f.left, top: 0, y: 0, bottom: h, height: h };
-            });
-            over('scrollToPosition', function (pos) {
-                var top = pos && (pos.position != null ? pos.position : pos.top);
-                if (top != null) docScrollTo(top, pos.behavior || 'smooth');
-                return Promise.resolve();
-            });
-            over('scrollBy', function (delta) { if (delta) docScrollTo(docY() + delta); });
-            return true;
-        });
-    }
-    // html.mui-scrolled while the document is scrolled away from its top (the light pages' header band)
-    function markScrolled() {
-        var s = docScroll && docY() > 2;
-        if (root.classList.contains('mui-scrolled') !== s) root.classList.toggle('mui-scrolled', s);
-    }
-    function onDocScroll() {
-        if (!docScroll) return;
-        markScrolled();
-        var f = pageFrame();
-        if (f) {
-            f.dispatchEvent(new Event('scroll'));
-        }
-    }
-    // the page's scrolling moves between the document and its container (at start, and when a phone turns
-    // sideways, which is no phone layout any more): it keeps its place, and Emby's scrollers and virtual grids
-    // measure again
-    function syncDocScroll() {
-        var on = docReady && isPhone();
-        if (on === docScroll) return;
-        var f = pageFrame(), y = f ? (docScroll ? docY() : f.scrollTop) : 0;
-        docScroll = on;
-        root.classList.toggle('mui-docscroll', on);
-        if (on) {
-            if (f) f.scrollTop = 0;
-            docScrollTo(y);
-        } else {
-            docScrollTo(0);
-            if (f) f.scrollTop = y;
-        }
-        document.querySelectorAll(FRAME).forEach(function (fr) {
-            if (fr.scroller && typeof fr.scroller.notifyResized === 'function') fr.scroller.notifyResized();
-            fr.querySelectorAll('.itemsContainer').forEach(function (ic) {
-                var vs = ic.scroller;
-                if (vs && typeof vs._scrollTargetSizeChanged === 'function') vs._scrollTargetSizeChanged([]);
-            });
-        });
-        if (f) f.dispatchEvent(new Event('scroll'));
-    }
-
     // ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
     // Emby lays the bar out as one row, with the position slider pinned along its top edge and only the elapsed time
     // shown. The stylesheet turns it into a grid with the slider under the transport; here the elapsed time moves out
@@ -4060,107 +3024,6 @@
         return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
     }
 
-    // ---------- phone menus: only what a phone needs, opening from the button that asked ----------
-    // Emby's item menus carry the whole desktop toolbox (edit, identify, convert, download, delete...), which filled
-    // the screen on a phone. Phones keep playing, favourites and the played state, plus going to the item, its
-    // season, series, album or artist. Every menu that comes from a button opens from that button as a popover, not
-    // as a sheet from the bottom edge.
-    var PHONE_DROPPED = ['edit', 'editimages', 'editsubtitles', 'identify', 'resetmetadata', 'refresh', 'delete', 'deleteseries',
-        'download', 'synclocal', 'sync', 'convert', 'addtocollection', 'addtoplaylist', 'removefromcollection', 'removefromplaylist',
-        'multiselect', 'copytoclipboard', 'share', 'manageaccess', 'mergeversions', 'record', 'copydatatousers', 'searchimageproviders',
-        'addimage', 'addimagefromurl', 'scan', 'renamelibrary', 'changelibrarycontenttype', 'moveupinorder', 'movedowninorder',
-        'leaveshareditems', 'deletelastplayed', 'showmissingepisodes', 'preview', 'link'];
-    var lastTap = null;
-    function notePhoneTap(e) {
-        var b = e.target && e.target.closest && e.target.closest('button, [role="button"]');
-        lastTap = b ? { el: b, at: Date.now() } : null;
-    }
-    function patchPhoneMenus() {
-        Emby.importModule('./modules/actionsheet/actionsheet.js').then(function (mod) {
-            var sheet = mod.default || mod;
-            if (sheet.__muiPhoneMenus) return;
-            sheet.__muiPhoneMenus = true;
-            var show = sheet.show;
-            sheet.show = function (options) {
-                return show.call(this, isPhone() && options ? phoneMenu(options) : options);
-            };
-        }).catch(function (e) { console.warn('[ModernUI] phone menus', e); });
-    }
-    function phoneMenu(options) {
-        options = Object.assign({}, options);
-        var items = options.items;
-        if (Array.isArray(items) && items.some(function (i) { return i && PHONE_DROPPED.indexOf(i.id) >= 0; })) {
-            items = items.filter(function (i) { return !i || PHONE_DROPPED.indexOf(i.id) < 0; }).map(function (i) { return Object.assign({}, i); });
-            if (items.length) items[items.length - 1].dividerAfter = false;
-            options.items = items;
-        }
-        // A header button (the user menu) opens its menu without an anchor, as a sheet: anchor it to the button.
-        var tap = lastTap && Date.now() - lastTap.at < 1500 && lastTap.el.isConnected ? lastTap.el : null;
-        // A menu anchored to a hidden button (the player's ⋯ beside the big title, opened from the panel header's ⋯)
-        // opens from the button that was tapped
-        var gone = options.positionTo && options.positionTo.getBoundingClientRect && !options.positionTo.getBoundingClientRect().width;
-        if (tap && (gone || !options.positionTo && !options.title) && tap.closest('.skinHeader, .mui-phone-video-head, .nowPlayingBar, .albumtint-phone-head')) {
-            options.positionTo = tap;
-            options.positionY = 'bottom';
-            options.positionX = tap.getBoundingClientRect().left > innerWidth / 2 ? 'right' : 'left';
-        }
-        if (options.positionTo) {
-            options.autoLowResLayout = false;
-            options.dialogClass = ((options.dialogClass || '') + ' mui-popover').trim();
-            popAnchor = options.positionTo.getBoundingClientRect ? options.positionTo.getBoundingClientRect() : null;
-            // A menu from the header's capsule (cast, user, more) hangs below it, flush with its right edge: Emby
-            // right-aligned it to the button itself, and a menu wider than the space left of it was pushed to the
-            // screen's left edge.
-            var capsule = options.positionTo.closest && options.positionTo.closest('.skinHeader .headerRight');
-            if (capsule) {
-                options.positionTo = capsule;
-                options.positionX = 'right';
-                options.positionY = 'bottom';
-            }
-        }
-        return options;
-    }
-
-    // ---------- phone menus: open from their button ----------
-    // As the desktop's anchored menus do: the menu fades in and grows a little from the side of the button that opened
-    // it. Emby positions the menu after it is added, so the animation starts once it has a place; the stylesheet keeps
-    // it invisible until then.
-    var popAnchor = null;
-    function morphPopover(dlg) {
-        if (dlg.__muiMorph) return;
-        dlg.__muiMorph = true;
-        var from = popAnchor;
-        popAnchor = null;
-        // A keyboard's Escape: Emby took it for the app's back command, and with the page at its first entry that
-        // only threw (the menu has no history entry of its own)
-        function onKey(e) {
-            if (e.key !== 'Escape' || !dlg.isConnected || dlg.classList.contains('hide')) return;
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            Emby.importModule('./modules/dialoghelper/dialoghelper.js').then(function (mod) {
-                (mod.default || mod).close(dlg);
-            }).catch(function () { });
-        }
-        document.addEventListener('keydown', onKey, true);
-        dlg.addEventListener('close', function () { document.removeEventListener('keydown', onKey, true); }, { once: true });
-        // Emby places the menu after adding it, and places it again once it has sized it to its items (a wide one
-        // moved left): start once the box has held still for a frame, or it grew from the wrong spot
-        var tries = 0, last = '';
-        (function wait() {
-            var box = dlg.getBoundingClientRect(), now = [box.left, box.top, box.width, box.height].map(Math.round).join();
-            if ((!box.width || !box.height || now !== last) && ++tries < 20) { last = now; requestAnimationFrame(wait); return; }
-            dlg.classList.add('mui-pop-run');
-            if (!dlg.animate || reduceMotion || !from || !box.width) { dlg.classList.add('mui-pop-done'); return; }
-            var ox = Math.max(0, Math.min(box.width, from.left + from.width / 2 - box.left));
-            var oy = Math.max(0, Math.min(box.height, from.top + from.height / 2 - box.top));
-            dlg.style.transformOrigin = ox + 'px ' + oy + 'px';
-            var grow = dlg.animate([
-                { transform: 'scale(.92)', opacity: 0 },
-                { transform: 'none', opacity: 1 }
-            ], { duration: 220, easing: 'cubic-bezier(.16, 1, .3, 1)' });
-            grow.finished.then(function () { dlg.classList.add('mui-pop-done'); }, function () { });
-        })();
-    }
 
     // ---------- video player: play / pause feedback ----------
 
@@ -4219,24 +3082,22 @@
         document.addEventListener('viewhide', function () { setTimeout(updateSpotlights, 0); }, true);
         document.addEventListener('beforetabchange', onBeforeTabChange, true);
         document.addEventListener('tabchange', onTabChange, true);
-        window.addEventListener('scroll', onDocScroll, { passive: true });
         if (phoneQuery) {
             var onPhoneWidthChange = function () {
-                syncDocScroll();
+                updateSpotlights();
                 updatePageArt();
             };
             if (phoneQuery.addEventListener) phoneQuery.addEventListener('change', onPhoneWidthChange);
             else if (phoneQuery.addListener) phoneQuery.addListener(onPhoneWidthChange);
         }
         window.addEventListener('hashchange', function () { setTimeout(updateSpotlights, 50); });
-        window.addEventListener('resize', function () { queueTabs(); queueNav(); onDocScroll(); });
+        window.addEventListener('resize', function () { queueTabs(); queueNav(); });
         document.addEventListener('load', onImageEvent, true);
         document.addEventListener('error', onImageEvent, true);
         document.addEventListener('pointerup', onInput, true);
         document.addEventListener('pointerover', onPersonIntent, { passive: true });
         document.addEventListener('focusin', onPersonIntent, true);
         document.addEventListener('pointerdown', onPersonIntent, { passive: true, capture: true });
-        document.addEventListener('pointerdown', notePhoneTap, { passive: true, capture: true });
         document.addEventListener('keydown', onInput, true);
         document.addEventListener('visibilitychange', checkAssets);
         document.addEventListener('click', function (e) {
@@ -4244,7 +3105,6 @@
             if (e.target.closest('.actionSheet')) lastPick = Date.now(); // a sort or filter pick refills the grid
             var picker = e.target.closest('.emby-select-wrapper, label.selectLabel');
             if (picker) selectOpened = { wrapper: picker.querySelector('.emby-select-wrapper') || picker, at: Date.now() };
-            if (phoneEpisodeClick(e)) return;
             noteCardClick(e);
         }, true);
         document.addEventListener('scroll', function () {
@@ -4280,8 +3140,6 @@
                         if (isCardImage(n)) { checkImg(n); return; }
                         var cl = n.classList;
                         if (cl.contains('nowPlayingBar') || cl.contains('nowPlayingBarTop')) arrangeBar(n.closest('.nowPlayingBar'));
-                        var pop = cl.contains('mui-popover') ? n : n.firstElementChild && n.querySelector('.actionSheet.mui-popover');
-                        if (pop) morphPopover(pop);
                         if (rec.target.classList && rec.target.classList.contains('creditsSubSections')) emptyCredits(n);
                         // a new set of header tabs (another page) fades in, before it is first painted
                         if (!tabsFaded && (cl.contains('emby-tab-button') || (n.firstElementChild && n.querySelector('.emby-tab-button')))) {

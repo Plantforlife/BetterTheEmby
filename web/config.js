@@ -15,7 +15,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         albumTint: 'Album colours and lyrics',
         albumTintDesc: 'The player takes the cover\'s colours; Apple-Music-style lyrics.',
         phoneLayout: 'Phone layout',
-        phoneLayoutDesc: 'No bottom tab bar, search at the top right, albums three to a row, calmer motion; pages scroll as a whole like an ordinary site, so Safari\'s toolbar shrinks away.',
+        phoneLayoutDesc: 'Emby\'s own phone pages in the desktop look: no blurred layers or effects tied to scrolling, a solid header once a page scrolls, the tab bar along the bottom, albums three to a row.',
         webCache: 'Web client cache',
         webCacheDesc: 'Caches the web client\'s files in the browser (HTTPS only), so it opens faster.',
         libraries: 'Libraries',
