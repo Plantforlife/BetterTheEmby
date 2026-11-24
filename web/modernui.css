@@ -2326,8 +2326,12 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         display: none !important;
     }
 
+    html.mui.mui-phonelayout.mui-route-home .skinHeader:not(.videoOsdHeader) {
+        height: auto !important;
+    }
+
     html.mui.mui-phonelayout.mui-route-home .page:not(.hide) .padded-top-page {
-        padding-top: calc(env(safe-area-inset-top, 0px) + 64px) !important;
+        padding-top: calc(env(safe-area-inset-top, 0px) + 74px) !important;
     }
 
     /* ---- tabs of a library (movies, shows, favorites...): a small segmented control ---- */
