@@ -423,7 +423,7 @@
                 });
             });
         };
-        var before = row.querySelector('.btnPlaystate');
+        var before = row.querySelector('.btnMoreCommands');
         if (before) before.before(b); else row.appendChild(b);
     }
 
