@@ -3133,8 +3133,9 @@
     // (r); then an invisible dot changes a few times over 2.5s, frames for the checks made on commits (p), and for 1.5s
     // the render tree is padded with empty boxes nobody sees, so the size check passes whatever size was recorded (i).
     // ?muitest= in the address (kept for the tab) picks the measures for a test: any of r, p, i, or n for none
-    // (rpi is the default); c also keeps phones in Emby's own scroll containers (no document scrolling) and d leaves
-    // a restored page's scroll position to Safari alone.
+    // (rpi is the default); c also keeps phones in Emby's own scroll containers (no document scrolling), d leaves a
+    // restored page's scroll position to Safari alone, s turns off the slide into details, y the phone layout and x
+    // the whole plugin.
     var tickDot = null, tickTimers = [], bulk = null, bulkTimer = 0;
     var swipeTest = (function () {
         try {
@@ -3382,7 +3383,7 @@
     function pushIn(view, r, back) {
         var under = lastLeft;
         lastLeft = null;
-        if (back || reduceMotion || r.path !== 'item' || !view.animate || !under || under.view === view ||
+        if (back || reduceMotion || swipeHas('s') || r.path !== 'item' || !view.animate || !under || under.view === view ||
             !under.view.isConnected || Date.now() - under.at > 1000) return;
         under.view.classList.add('mui-under');
         if (under.frame.scrollTop !== under.y) under.frame.scrollTop = under.y;
@@ -3928,6 +3929,10 @@
     // ---------- start ----------
 
     function start() {
+        // ?muitest=x: the plugin does nothing in this tab (Emby as it is), y: no phone layout (a test of Safari's back
+        // swipe, see "Safari's back swipe")
+        if (swipeHas('x')) return;
+        if (swipeHas('y')) SETTINGS.phoneLayout = false;
         try {
             listen();
         } catch (e) {
