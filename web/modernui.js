@@ -3121,6 +3121,28 @@
         if (f) f.dispatchEvent(new Event('scroll'));
     }
 
+    // ---------- phones: Safari's back swipe ----------
+    // After a back swipe Safari covers the page with a picture of the page it goes back to, and takes the picture down
+    // only once the page meets its conditions (WebKit's SnapshotRemovalTracker): among them a big enough tree of
+    // boxes and the restored scroll position, which Safari checks only when the page sends it a new frame. A page
+    // with nothing more to draw once Emby had swapped its views (those frames came while Safari was still moving its
+    // bars) kept the picture up until Safari's 3s timeout: it looked frozen and took no touch at all. The toolbar's
+    // back button shows no picture, so it never froze. So after each step back or forward an invisible dot changes a
+    // few times over the next 2.5s: each change is one more frame for Safari to check.
+    var tickDot = null, tickTimers = [];
+    function pumpFrames() {
+        if (!isPhone() || !document.body) return;
+        if (!tickDot) {
+            tickDot = el('div', 'mui-tick');
+            tickDot.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(tickDot);
+        }
+        tickTimers.forEach(clearTimeout);
+        tickTimers = [0, 50, 100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 2000, 2500].map(function (ms) {
+            return setTimeout(function () { tickDot.classList.toggle('mui-tick-on'); }, ms);
+        });
+    }
+
     // ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
     // Emby lays the bar out as one row, with the position slider pinned along its top edge and only the elapsed time
     // shown. The stylesheet turns it into a grid with the slider under the transport; here the elapsed time moves out
@@ -3900,6 +3922,7 @@
         document.addEventListener('beforetabchange', onBeforeTabChange, true);
         document.addEventListener('tabchange', onTabChange, true);
         window.addEventListener('scroll', onDocScroll, { passive: true });
+        window.addEventListener('popstate', pumpFrames);
         if (phoneQuery) {
             var onPhoneWidthChange = function () {
                 syncDocScroll();
