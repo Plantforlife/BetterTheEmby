@@ -544,6 +544,7 @@
         if (!view || !view.classList) return;
         // phones: the page comes back where it was left, a new one starts at the top (see "the document scrolls")
         if (docScroll && view.classList.contains('page')) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
+        if (view.classList.contains('page')) markScrolled();
         // dashboard pages (settings, plugins) aren't views: they get no art, and the last page's goes
         if (!view.classList.contains('view')) {
             if (view.classList.contains('page')) {
@@ -3081,8 +3082,14 @@
             return true;
         });
     }
+    // html.mui-scrolled while the document is scrolled away from its top (the header's band on lists, seasons and people)
+    function markScrolled() {
+        var s = docScroll && docY() > 2;
+        if (root.classList.contains('mui-scrolled') !== s) root.classList.toggle('mui-scrolled', s);
+    }
     function onDocScroll() {
         if (!docScroll) return;
+        markScrolled();
         var f = pageFrame();
         if (f) {
             f.dispatchEvent(new Event('scroll'));
@@ -3283,6 +3290,9 @@
         // of the page, so the artwork runs on into it (see "the document scrolls")
         if (st && st.bar && root.classList.contains('mui-route-item')) root.style.setProperty('--mui-bar', st.bar);
         else root.style.removeProperty('--mui-bar');
+        // and its tint to the header's band, once Play is in the header
+        if (st && st.tint && root.classList.contains('mui-route-item')) root.style.setProperty('--mui-page-tint', st.tint);
+        else root.style.removeProperty('--mui-page-tint');
     }
     var LIB_ACTIONS = [['btnShuffle', '随机播放', 'Shuffle'], ['btnSort', '排序', 'Sort'], ['btnFilter', '筛选', 'Filter'], ['btnViewSettings', '显示方式', 'View']];
     function libraryMenu(view, anchor) {
@@ -3385,6 +3395,7 @@
         if (!host) return null;
         st = view.__muiPd = { id: id, item: null, sel: null };
         st.root = el('section', 'mui-pd');
+        st.bg = el('div', 'mui-pd-bg');
         var art = el('div', 'mui-pd-art');
         st.img = el('img');
         st.img.alt = '';
@@ -3429,7 +3440,7 @@
         head.append(st.season, st.epMore);
         st.strip = el('div', 'mui-pd-strip');
         st.eps.append(head, st.strip);
-        st.root.append(art, body, st.eps);
+        st.root.append(st.bg, art, body, st.eps);
         host.insertBefore(st.root, host.firstChild);
         view.classList.add('mui-pd-on');
         pdPin(st);
@@ -3463,6 +3474,9 @@
         var src = bd ? imgUrl(bd.id, 'Backdrop', bd.tag, 1280, 80, 0) :
             item.ImageTags && item.ImageTags.Primary ? imgUrl(item.Id, 'Primary', item.ImageTags.Primary, 900, 80) : null;
         if (src && st.img.getAttribute('src') !== src) st.img.src = src;
+        var bsrc = bd ? imgUrl(bd.id, 'Backdrop', bd.tag, 96, 70, 0) :
+            item.ImageTags && item.ImageTags.Primary ? imgUrl(item.Id, 'Primary', item.ImageTags.Primary, 96, 70) : null;
+        if (bsrc && st.bgSrc !== bsrc) { st.bgSrc = bsrc; st.bg.style.backgroundImage = 'url("' + bsrc + '")'; }
         var logo = logoOf(item);
         if (logo) {
             var lsrc = imgUrl(logo.id, 'Logo', logo.tag, 600, 90);
@@ -3655,26 +3669,31 @@
         if (t && !t.children.length) t.textContent = L('相似作品', t.textContent);
     }
     // the page's colour: the lower half of its artwork, darkened under white text
+    // The page's colours from its artwork: how much to dim it (bright pictures more, so white text reads on every page;
+    // --mui-bgb, for the blurred copy behind the page's top), the tint the rest of the page has (the lower half,
+    // saturated a little and dimmed as much: what the blurred copy fades into) and the top edge (the status bar's).
     function pdTint(view, img) {
         try {
             var c = document.createElement('canvas');
             c.width = 8; c.height = 8;
             var g = c.getContext('2d', { willReadFrequently: true });
-            g.drawImage(img, 0, img.naturalHeight / 2, img.naturalWidth, img.naturalHeight / 2, 0, 0, 8, 8);
-            var d = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0;
-            for (var i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
-            var k = .3 / (d.length / 4);
-            var tint = 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')';
+            var w = img.naturalWidth, h = img.naturalHeight;
+            var avg = function (sx, sy, sw, sh, rows) {
+                g.drawImage(img, sx, sy, sw, sh, 0, 0, 8, rows);
+                var d = g.getImageData(0, 0, 8, rows).data, s = [0, 0, 0], n = d.length / 4;
+                for (var i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
+                return [s[0] / n, s[1] / n, s[2] / n];
+            };
+            var all = avg(0, 0, w, h, 8), lum = (.2126 * all[0] + .7152 * all[1] + .0722 * all[2]) / 255;
+            var dim = Math.max(.25, Math.min(.6, .22 / Math.max(lum, .05)));
+            var low = avg(0, h / 2, w, h / 2, 8), m = (low[0] + low[1] + low[2]) / 3;
+            var tint = 'rgb(' + low.map(function (v) { return Math.max(0, Math.min(255, Math.round((m + (v - m) * 1.3) * dim))); }).join(',') + ')';
+            var top = avg(w * .27, 0, w * .46, h * .06, 2);
+            view.style.setProperty('--mui-bgb', dim.toFixed(3));
             view.style.setProperty('--mui-tint', tint);
-            // and the colour of its top edge as the artwork shows it (cover-cropped to its middle), for the status bar
-            g.drawImage(img, img.naturalWidth * .27, 0, img.naturalWidth * .46, img.naturalHeight * .06, 0, 0, 8, 2);
-            d = g.getImageData(0, 0, 8, 2).data;
-            r = gr = b = 0;
-            for (i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
-            k = 1 / (d.length / 4);
             if (view.__muiPd) {
                 view.__muiPd.tint = tint;
-                view.__muiPd.bar = 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')';
+                view.__muiPd.bar = 'rgb(' + top.map(Math.round).join(',') + ')';
             }
             syncHeaderPlay();
         } catch (e) { }

@@ -2368,6 +2368,30 @@ html.mui.mui-docscroll .page.view.mui-under {
         visibility: visible !important;
     }
 
+    /* its band once the page scrolls (the header box is hidden, see "Safari 26" above, so its ::after paints it):
+       dark over lists, seasons and people (html.mui-scrolled), the page's tint on details once Play is in it */
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader)::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        visibility: visible;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity .2s ease;
+    }
+
+    html.mui.mui-phonelayout.mui-scrolled:is(:not(.mui-route-item), .mui-route-named) .skinHeader:not(.videoOsdHeader)::after {
+        opacity: 1;
+        background: rgba(14, 14, 16, .96);
+        box-shadow: 0 1px 0 rgba(255, 255, 255, .06);
+    }
+
+    html.mui.mui-phonelayout.mui-route-item.mui-pd-pinned .skinHeader:not(.videoOsdHeader)::after {
+        opacity: 1;
+        background: var(--mui-page-tint, rgb(14, 14, 16));
+    }
+
     /* its buttons: 32px circles on a dark fill of their own (the page scrolls under them) */
     html.mui.mui-phonelayout.theme-dark .skinHeader:not(.videoOsdHeader) .headerButton {
         width: 32px;
@@ -2517,8 +2541,8 @@ html.mui.mui-docscroll .page.view.mui-under {
     html.mui.mui-phonelayout .sectionTitleTextButton::after {
         content: "More";
         flex: 0 0 auto;
-        font-size: 12px;
-        font-weight: 400;
+        font-size: 13px;
+        font-weight: 500;
         color: var(--mui-blue);
     }
 
@@ -2527,8 +2551,8 @@ html.mui.mui-docscroll .page.view.mui-under {
     }
 
     html.mui.mui-phonelayout .cardText {
-        font-size: 11.5px;
-        line-height: 16px;
+        font-size: 12px;
+        line-height: 17px;
     }
 
     html.mui.mui-phonelayout .cardText-first {
@@ -2601,13 +2625,13 @@ html.mui.mui-docscroll .page.view.mui-under {
         width: 33.333% !important;
     }
 
-    /* rows: a heading sits 8px over its cards and 24px under the row before */
+    /* rows: a heading sits 10px over its cards and 24px under the row before */
     html.mui.mui-phonelayout .sections.scrollSlider {
         row-gap: 24px;
     }
 
     html.mui.mui-phonelayout .verticalSection .emby-scroller.scrollX.padded-top-focusscale {
-        padding-top: 8px !important;
+        padding-top: 10px !important;
         margin-top: 0 !important;
         padding-bottom: 0 !important;
         margin-bottom: 0 !important;
@@ -2638,6 +2662,7 @@ html.mui.mui-docscroll .page.view.mui-under {
 
     /* ---- details: the artwork behind the header fades into a page tinted from it; all centred under it ---- */
     html.mui.mui-phonelayout .itemView {
+        isolation: isolate;
         background-color: var(--mui-tint, rgb(14, 14, 16)) !important;
         transition: background-color .5s ease;
     }
@@ -2847,7 +2872,7 @@ html.mui.mui-docscroll .page.view.mui-under {
     }
 
     html.mui.mui-phonelayout .peopleSection .itemsContainer > .card {
-        width: 27vw !important;
+        width: 24vw !important;
     }
 
     html.mui.mui-phonelayout :is(.similarSection, .moreFromArtistSection, .collectionItemsSection) .itemsContainer > .card {
@@ -2869,7 +2894,24 @@ html.mui.mui-docscroll .page.view.mui-under {
         color: #fff;
     }
 
-    /* the artwork: under the header, fading into the page's tint */
+    /* the artwork again, small, blurred and dimmed (bright pictures more: --mui-bgb, modernui.js) behind the page's
+       top; it scrolls with the page and fades into the tint the rest of the page has */
+    html.mui.mui-phonelayout .mui-pd-bg {
+        position: absolute;
+        z-index: -1;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: min(150vh, 1200px);
+        background: center / 100% 100% no-repeat;
+        filter: blur(28px) saturate(1.3) brightness(var(--mui-bgb, .45));
+        transform: scale(1.15);
+        -webkit-mask-image: linear-gradient(#000 55%, transparent);
+        mask-image: linear-gradient(#000 55%, transparent);
+        pointer-events: none;
+    }
+
+    /* the artwork: under the header, fading into the blurred copy */
     html.mui.mui-phonelayout .mui-pd-art {
         height: min(58vh, 520px);
         overflow: hidden;
@@ -3017,8 +3059,8 @@ html.mui.mui-docscroll .page.view.mui-under {
         -webkit-line-clamp: 3;
         overflow: hidden;
         margin: 14px 0 0;
-        font-size: 12.5px;
-        line-height: 19px;
+        font-size: 13px;
+        line-height: 20px;
         color: rgba(255, 255, 255, .85);
         text-align: start;
     }
@@ -3081,7 +3123,7 @@ html.mui.mui-docscroll .page.view.mui-under {
     }
 
     html.mui.mui-phonelayout .mui-pd-ep {
-        flex: 0 0 42vw;
+        flex: 0 0 45vw;
         min-width: 0;
         padding: 0;
         border: 0;
@@ -3097,7 +3139,7 @@ html.mui.mui-docscroll .page.view.mui-under {
         position: relative;
         aspect-ratio: 16 / 9;
         overflow: hidden;
-        border-radius: 6px;
+        border-radius: 8px;
         background: rgba(255, 255, 255, .08);
     }
 
@@ -3155,18 +3197,11 @@ html.mui.mui-docscroll .page.view.mui-under {
     }
 
     html.mui.mui-phonelayout .verticalSection .cardText-first {
-        font-size: 11px;
+        font-size: 12px;
     }
 
     html.mui.mui-phonelayout .verticalSection .cardText-secondary {
-        font-size: 10px;
-    }
-
-    html.mui.mui-phonelayout .sectionTitle-cards,
-    html.mui.mui-phonelayout .verticalSection > .sectionTitle {
-        font-size: 15px !important;
-        font-weight: 500 !important;
-        line-height: 21px !important;
+        font-size: 11px;
     }
 
     /* the header's name in the middle: the word Emby, as Emby's iOS app shows it */
@@ -3756,21 +3791,9 @@ html.mui.mui-docscroll .page.view.mui-under {
     }
 
     /* ---- the rest ---- */
+    /* no letter index down the side of a library (Emby's iOS app has none) */
     html.mui.mui-phonelayout .alphaPicker-fixed-right {
-        right: max(2px, env(safe-area-inset-right)) !important;
-        width: 24px;
-    }
-
-    html.mui.mui-phonelayout .scrollFrameY:has(> .alphaPicker-fixed-right:not(.hide)) > .scrollSlider {
-        padding-right: 28px !important;
-    }
-
-    html.mui.mui-phonelayout .alphaPickerButton-vertical {
-        min-width: 24px;
-        min-height: min(22px, 2.65vh);
-        padding: 0;
-        font-size: 11px;
-        font-weight: 600;
+        display: none !important;
     }
 
     html.mui.mui-phonelayout .itemsViewSettingsContainer-button {
