@@ -543,7 +543,7 @@
         var view = e.target;
         if (!view || !view.classList) return;
         // phones: the page comes back where it was left, a new one starts at the top (see "the document scrolls")
-        if (docScroll && view.classList.contains('page')) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
+        if (docScroll && view.classList.contains('page') && !(swipeHas('d') && (e.detail || {}).isRestored)) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
         if (view.classList.contains('page')) markScrolled();
         // dashboard pages (settings, plugins) aren't views: they get no art, and the last page's goes
         if (!view.classList.contains('view')) {
@@ -3099,7 +3099,7 @@
     // sideways, which is no phone layout any more): it keeps its place, and Emby's scrollers and virtual grids
     // measure again
     function syncDocScroll() {
-        var on = docReady && isPhone();
+        var on = docReady && isPhone() && !swipeHas('c');
         if (on === docScroll) return;
         var f = pageFrame(), y = f ? (docScroll ? docY() : f.scrollTop) : 0;
         docScroll = on;
@@ -3133,7 +3133,8 @@
     // (r); then an invisible dot changes a few times over 2.5s, frames for the checks made on commits (p), and for 1.5s
     // the render tree is padded with empty boxes nobody sees, so the size check passes whatever size was recorded (i).
     // ?muitest= in the address (kept for the tab) picks the measures for a test: any of r, p, i, or n for none
-    // (rpi is the default).
+    // (rpi is the default); c also keeps phones in Emby's own scroll containers (no document scrolling) and d leaves
+    // a restored page's scroll position to Safari alone.
     var tickDot = null, tickTimers = [], bulk = null, bulkTimer = 0;
     var swipeTest = (function () {
         try {
@@ -3143,6 +3144,7 @@
         } catch (e) { return null; }
     })();
     function swipeOpt(c) { return swipeTest == null || swipeTest.indexOf(c) >= 0; }
+    function swipeHas(c) { return swipeTest != null && swipeTest.indexOf(c) >= 0; }
     function onPopState() {
         if (!isPhone() || !document.body) return;
         if (swipeOpt('r')) { try { history.replaceState(history.state, '', location.href); } catch (e) { } }
