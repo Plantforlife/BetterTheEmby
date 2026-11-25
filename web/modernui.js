@@ -3123,15 +3123,31 @@
 
     // ---------- phones: Safari's back swipe ----------
     // After a back swipe Safari covers the page with a picture of the page it goes back to, and takes the picture down
-    // only once the page meets its conditions (WebKit's SnapshotRemovalTracker): among them a big enough tree of
-    // boxes and the restored scroll position, which Safari checks only when the page sends it a new frame. A page
-    // with nothing more to draw once Emby had swapped its views (those frames came while Safari was still moving its
-    // bars) kept the picture up until Safari's 3s timeout: it looked frozen and took no touch at all. The toolbar's
-    // back button shows no picture, so it never froze. So after each step back or forward an invisible dot changes a
-    // few times over the next 2.5s: each change is one more frame for Safari to check.
-    var tickDot = null, tickTimers = [];
-    function pumpFrames() {
+    // only once the page meets its conditions (WebKit's SnapshotRemovalTracker, iOS): it has drawn a new frame, its
+    // render tree has grown past half the size recorded with the picture, its scroll position is restored, nothing
+    // is loading. Until then, or until Safari's 3s timeout, the page looks frozen and takes no touch at all (the
+    // toolbar's back button shows no picture, so it never froze). Two of those are checked only when the page commits
+    // a frame, so after each step back or forward an invisible dot changes a few times over 2.5s (pumpFrames); and
+    // for 1.5s the render tree is padded with a few thousand empty boxes nobody sees (growRenderTree), so the size
+    // check passes whatever size Safari recorded.
+    // ?muitest= in the address (kept for the tab) shows how long after the step back the first touch arrived, and
+    // picks the measures: p the frames, i the padding, n neither (muitest=pi is the default).
+    var tickDot = null, tickTimers = [], bulk = null, bulkTimer = 0;
+    var swipeTest = (function () {
+        try {
+            var m = /[?&]muitest=([a-z]*)/.exec(location.search);
+            if (m) sessionStorage.setItem('muitest', m[1] || 'pi');
+            return sessionStorage.getItem('muitest');
+        } catch (e) { return null; }
+    })();
+    function swipeOpt(c) { return swipeTest == null || swipeTest.indexOf(c) >= 0; }
+    function onPopState() {
         if (!isPhone() || !document.body) return;
+        if (swipeOpt('p')) pumpFrames();
+        if (swipeOpt('i')) growRenderTree();
+        if (swipeTest != null) measureSwipe();
+    }
+    function pumpFrames() {
         if (!tickDot) {
             tickDot = el('div', 'mui-tick');
             tickDot.setAttribute('aria-hidden', 'true');
@@ -3141,6 +3157,24 @@
         tickTimers = [0, 50, 100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 2000, 2500].map(function (ms) {
             return setTimeout(function () { tickDot.classList.toggle('mui-tick-on'); }, ms);
         });
+    }
+    function growRenderTree() {
+        if (!bulk) {
+            bulk = el('div', 'mui-bulk');
+            bulk.setAttribute('aria-hidden', 'true');
+            bulk.innerHTML = new Array(4001).join('<i></i>');
+        }
+        if (!bulk.isConnected) document.body.appendChild(bulk);
+        clearTimeout(bulkTimer);
+        bulkTimer = setTimeout(function () { bulk.remove(); }, 1500);
+    }
+    function measureSwipe() {
+        var t0 = performance.now();
+        document.addEventListener('touchstart', function () {
+            var t = el('div', 'mui-swipetest', L('返回后 ', 'After back: ') + Math.round(performance.now() - t0) + ' ms · ' + (swipeTest || 'pi'));
+            document.body.appendChild(t);
+            setTimeout(function () { t.remove(); }, 3000);
+        }, { capture: true, once: true, passive: true });
     }
 
     // ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
@@ -3922,7 +3956,7 @@
         document.addEventListener('beforetabchange', onBeforeTabChange, true);
         document.addEventListener('tabchange', onTabChange, true);
         window.addEventListener('scroll', onDocScroll, { passive: true });
-        window.addEventListener('popstate', pumpFrames);
+        window.addEventListener('popstate', onPopState);
         if (phoneQuery) {
             var onPhoneWidthChange = function () {
                 syncDocScroll();
