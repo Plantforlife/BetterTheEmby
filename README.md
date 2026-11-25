@@ -8,7 +8,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 > Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
 
-> **Version 1.0.2.1. The phone layout is still a work in progress.** It is usable on the iPhone (Safari) and on Android, but unfinished: expect rough edges, and it may change a lot in the next versions. The desktop layout is the finished part. If the phone layout gets in your way, turn off **Phone layout** on the plugin's settings page.
+> **Version 1.0.2.1. The phone layout is still a work in progress.** It is usable on the iPhone (Safari) and on Android, but unfinished: expect rough edges, and it may change a lot in the next versions. The desktop layout is the finished part. It is off by default, so phones keep Emby's own pages; turn on **Phone layout** on the plugin's settings page to use it.
 
 ## Features
 
@@ -56,12 +56,12 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 ### Phones
 
-> Work in progress: usable, but unfinished (see the note at the top).
+> Off by default: phones keep Emby's own pages, with the external player, Open in and pinyin search still working. **Phone layout** on the settings page turns on what follows. Work in progress: usable, but unfinished (see the note at the top).
 
 - After Emby's iOS app: pages that run on under Safari's status bar and toolbar, a fixed header with search on the right that gets a band once the page scrolls (no tab bar), compact rows with a blue 更多, and details drawn as a layer at the top of the page: artwork behind the header fading into a page tinted from it, the centred logo, facts, a blue 继续 16:04 / 播放 pill and small round buttons.
 - On a show, the episode row picks what Play plays: the selected episode's name, date and outline follow, and the pill switches between 继续 and 播放.
 - Round buttons on details for played, favourite, Open in, version, audio track and subtitles (the choice goes to Play), and a version panel listing each version's size, bit rate, resolution and codec; ⋯ in the header opens Emby's menu. Further down come the stills, and once Play scrolls away a small Play stays in the header. A library keeps its views, sort and filter in a ⋯ menu; a season opens as a plain episode list, a person as a grid of their films and shows.
-- A details page slides in from the right over the page it was opened from; going back returns to where you were. Pages appear once, in their final shape, and scroll in Emby's own containers with no blurred layers or effects tied to scrolling.
+- A details page slides in from the right over the page it was opened from; going back returns to where you were. Pages appear once, in their final shape, with no blurred layers or effects tied to scrolling.
 
 - **External player on Android** (off by default): videos open in REX Player, mpv or another player installed on the phone, in the version you picked and from where Emby would have started, while the web client keeps its look. Add the web client to the home screen in Chrome to use it like an app.
 - **Open in** (off by default): a detail page button that opens the video in PotPlayer, IINA, Infuse, VLC, mpv, MX Player, nPlayer or another player on this device, with the picked version and subtitles. The player list comes from [embyLaunchPotplayer](https://github.com/bpking1/embyExternalUrl) (MIT).
@@ -147,7 +147,8 @@ docs/TECHNICAL.md      how it all works
 
 ## Known limitations
 
-- The phone layout is unfinished (see the note at the top); the desktop layout is the finished part.
+- The phone layout is unfinished and off by default (see the note at the top); the desktop layout is the finished part.
+- In Safari on the iPhone a back swipe leaves the page frozen for a few seconds; Emby's web client does it without the plugin too.
 - Made for the web client of Emby 4.9.5.0; other versions may rename the classes it relies on.
 - Works in Emby's bundled web client (browsers, and apps that open the server's web page), not in Emby's native apps.
 - The blurred lyrics and page art use the GPU; very old graphics may stutter.

@@ -17,8 +17,8 @@ namespace BetterTheEmby
         /// <summary>Album colours, covers and lyrics in the music player.</summary>
         public bool EnableAlbumTint { get; set; } = true;
 
-        /// <summary>Phones: no tab bar at the bottom, search in the header, albums three to a row, calmer motion.</summary>
-        public bool EnablePhoneLayout { get; set; } = true;
+        /// <summary>Phones: the plugin's phone layout. Off: a phone keeps Emby's own pages, with only the plugin's functions.</summary>
+        public bool EnablePhoneLayout { get; set; } = false;
 
         /// <summary>Caches the web client's files in the browser (HTTPS only), so pages open faster.</summary>
         public bool EnableWebCache { get; set; } = true;

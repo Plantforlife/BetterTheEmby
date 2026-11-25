@@ -2341,37 +2341,6 @@ html.mui.mui-docscroll .page.view.mui-under {
     }
 }
 
-/* (modernui.js, phones) a dot nobody sees that changes for a moment after a back swipe, so Safari gets new frames to
-   check before it takes its picture of the page down */
-.mui-tick {
-    position: fixed;
-    left: 0;
-    bottom: 0;
-    width: 1px;
-    height: 1px;
-    z-index: 2147483647;
-    pointer-events: none;
-    background: #000;
-    opacity: .011;
-}
-
-.mui-tick.mui-tick-on {
-    opacity: .012;
-}
-
-/* (modernui.js, phones) empty boxes nobody sees, for a moment after a back swipe (Safari's render tree size check) */
-.mui-bulk {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 0;
-    height: 0;
-    overflow: hidden;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-
 .mui-pd, .mui-works, .mui-stills, .mui-sheet { display: none; }
 /* (Emby's header styles give buttons a display of their own) */
 .mui-header-more, .mui-header-fav, .mui-header-top, .mui-header-play { display: none !important; }

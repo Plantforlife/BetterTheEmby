@@ -14,7 +14,7 @@
     var DISABLED_KEY = 'modernui.disabled';
     // the plugin's settings (its settings page); everything is on when they are missing
     var SETTINGS = Object.assign({
-        modernUI: true, phoneLayout: true, simplifyTabs: true, seriesTab: true, artistFeed: true, folderTabs: '',
+        modernUI: true, phoneLayout: false, simplifyTabs: true, seriesTab: true, artistFeed: true, folderTabs: '',
         smartSearch: true, pinyinSearch: true, pinyinIndex: true, shortVersionNames: true,
         externalPlayer: false, externalPlayerPackage: 'xyz.mpv.rex', externalPlayerMenu: false
     }, window.BetterTheEmbySettings || {});
@@ -32,6 +32,8 @@
     // (on a small screen those overlap into a jumble).
     var phoneQuery = window.matchMedia ? matchMedia('(max-width: 40em)') : null;
     function isPhone() { return SETTINGS.phoneLayout !== false && !!(phoneQuery && phoneQuery.matches); }
+    // a phone, held either way (iOS gives the screen's size upright, other systems as it is held)
+    function phoneScreen() { return !!(phoneQuery && phoneQuery.matches) || Math.min(screen.width || 1e4, screen.height || 1e4) < 600; }
     var finePointer = !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
 
     function isDisabled() {
@@ -543,7 +545,7 @@
         var view = e.target;
         if (!view || !view.classList) return;
         // phones: the page comes back where it was left, a new one starts at the top (see "the document scrolls")
-        if (docScroll && view.classList.contains('page') && !(swipeHas('d') && (e.detail || {}).isRestored)) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
+        if (docScroll && view.classList.contains('page')) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
         if (view.classList.contains('page')) markScrolled();
         // dashboard pages (settings, plugins) aren't views: they get no art, and the last page's goes
         if (!view.classList.contains('view')) {
@@ -1635,6 +1637,7 @@
     // Crossfades to url (kind 'lib' or 'item'). A change that comes in while a crossfade runs waits for it, so a
     // layer never swaps its picture while it is still fading out.
     function setPageBg(url, kind) {
+        if (plain) return;
         // phones: no blurred art behind pages (two full-screen blurred layers cost every frame of a scroll)
         if (isPhone()) url = null;
         var want = url ? kind + '|' + url : null;
@@ -3099,7 +3102,7 @@
     // sideways, which is no phone layout any more): it keeps its place, and Emby's scrollers and virtual grids
     // measure again
     function syncDocScroll() {
-        var on = docReady && isPhone() && !swipeHas('c');
+        var on = docReady && isPhone();
         if (on === docScroll) return;
         var f = pageFrame(), y = f ? (docScroll ? docY() : f.scrollTop) : 0;
         docScroll = on;
@@ -3121,58 +3124,6 @@
         if (f) f.dispatchEvent(new Event('scroll'));
     }
 
-    // ---------- phones: Safari's back swipe ----------
-    // After a back swipe Safari covers the page with a picture of the page it goes back to, and takes the picture down
-    // once the page meets its conditions (WebKit's SnapshotRemovalTracker, iOS): no load running, a new frame drawn,
-    // a render tree past half the size recorded with the picture, the scroll position restored. Until then, or until
-    // Safari's 3s timeout, the page underneath scrolls and takes touches but the screen shows the picture (the
-    // toolbar's back button shows no picture, so it never froze). The check for loads is only made when the first
-    // word Safari gets of the step back is a session-state change (pop or replace); Emby's steps change the URL's
-    // fragment, and when that came first the check was never made and only the timeout took the picture down. So the
-    // first thing done on popstate, before the browser reports the step, is a replaceState that changes nothing
-    // (r); then an invisible dot changes a few times over 2.5s, frames for the checks made on commits (p), and for 1.5s
-    // the render tree is padded with empty boxes nobody sees, so the size check passes whatever size was recorded (i).
-    // ?muitest= in the address (kept for the tab) picks the measures for a test: any of r, p, i, or n for none
-    // (rpi is the default); c also keeps phones in Emby's own scroll containers (no document scrolling), d leaves a
-    // restored page's scroll position to Safari alone, s turns off the slide into details, y the phone layout and x
-    // the whole plugin.
-    var tickDot = null, tickTimers = [], bulk = null, bulkTimer = 0;
-    var swipeTest = (function () {
-        try {
-            var m = /[?&]muitest=([a-z]*)/.exec(location.search);
-            if (m) sessionStorage.setItem('muitest', m[1] || 'rpi');
-            return sessionStorage.getItem('muitest');
-        } catch (e) { return null; }
-    })();
-    function swipeOpt(c) { return swipeTest == null || swipeTest.indexOf(c) >= 0; }
-    function swipeHas(c) { return swipeTest != null && swipeTest.indexOf(c) >= 0; }
-    function onPopState() {
-        if (!isPhone() || !document.body) return;
-        if (swipeOpt('r')) { try { history.replaceState(history.state, '', location.href); } catch (e) { } }
-        if (swipeOpt('p')) pumpFrames();
-        if (swipeOpt('i')) growRenderTree();
-    }
-    function pumpFrames() {
-        if (!tickDot) {
-            tickDot = el('div', 'mui-tick');
-            tickDot.setAttribute('aria-hidden', 'true');
-            document.body.appendChild(tickDot);
-        }
-        tickTimers.forEach(clearTimeout);
-        tickTimers = [0, 50, 100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 2000, 2500].map(function (ms) {
-            return setTimeout(function () { tickDot.classList.toggle('mui-tick-on'); }, ms);
-        });
-    }
-    function growRenderTree() {
-        if (!bulk) {
-            bulk = el('div', 'mui-bulk');
-            bulk.setAttribute('aria-hidden', 'true');
-            bulk.innerHTML = new Array(4001).join('<i></i>');
-        }
-        if (!bulk.isConnected) document.body.appendChild(bulk);
-        clearTimeout(bulkTimer);
-        bulkTimer = setTimeout(function () { bulk.remove(); }, 1500);
-    }
     // ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
     // Emby lays the bar out as one row, with the position slider pinned along its top edge and only the elapsed time
     // shown. The stylesheet turns it into a grid with the slider under the transport; here the elapsed time moves out
@@ -3383,7 +3334,7 @@
     function pushIn(view, r, back) {
         var under = lastLeft;
         lastLeft = null;
-        if (back || reduceMotion || swipeHas('s') || r.path !== 'item' || !view.animate || !under || under.view === view ||
+        if (back || reduceMotion || r.path !== 'item' || !view.animate || !under || under.view === view ||
             !under.view.isConnected || Date.now() - under.at > 1000) return;
         under.view.classList.add('mui-under');
         if (under.frame.scrollTop !== under.y) under.frame.scrollTop = under.y;
@@ -3926,13 +3877,42 @@
         return parts.join('   ');
     }
 
+    // ---------- phones without the phone layout ----------
+    // With the phone layout off (the settings page) a phone keeps Emby's own pages: the stylesheet applies under
+    // html.mui only, and none of the look runs. What works on Emby's own pages stays: the external player on Android,
+    // Open in on details, title and pinyin search, the pinyin A-Z index and the reload after an update.
+    var plain = false;
+    function startPlain() {
+        plain = true;
+        document.addEventListener('visibilitychange', checkAssets);
+        if (SETTINGS.externalPlayerMenu === true) {
+            document.addEventListener('viewshow', function (e) {
+                var view = e.target, r = routeInfo();
+                if (!view || !view.querySelector || r.path !== 'item' || !r.params.id) return;
+                getItem(r.params.id).then(function (item) {
+                    waitFor(function () { return view.querySelector('.mainDetailButtons'); }, function () { externalDetailButton(view, item); });
+                }, function () { });
+            }, true);
+        }
+        (function hook(attempt) {
+            if (typeof window.require !== 'function' || !window.ConnectionManager || !document.querySelector('.view') ||
+                !window.Emby || typeof Emby.importModule !== 'function') {
+                if ((attempt || 0) < 240) setTimeout(function () { hook((attempt || 0) + 1); }, 250);
+                return;
+            }
+            if (SETTINGS.smartSearch !== false) patchSearch();
+            if (SETTINGS.pinyinIndex !== false) patchAlphaPicker();
+            window.require(['playbackManager'], function (p) {
+                pm = p && p.default ? p.default : p;
+                patchExternalPlayer(pm);
+            }, function (e) { console.warn('[ModernUI] playback hook unavailable', e); });
+        })();
+    }
+
     // ---------- start ----------
 
     function start() {
-        // ?muitest=x: the plugin does nothing in this tab (Emby as it is), y: no phone layout (a test of Safari's back
-        // swipe, see "Safari's back swipe")
-        if (swipeHas('x')) return;
-        if (swipeHas('y')) SETTINGS.phoneLayout = false;
+        if (SETTINGS.phoneLayout === false && phoneScreen()) { startPlain(); return; }
         try {
             listen();
         } catch (e) {
@@ -3956,7 +3936,6 @@
         document.addEventListener('beforetabchange', onBeforeTabChange, true);
         document.addEventListener('tabchange', onTabChange, true);
         window.addEventListener('scroll', onDocScroll, { passive: true });
-        window.addEventListener('popstate', onPopState);
         if (phoneQuery) {
             var onPhoneWidthChange = function () {
                 syncDocScroll();
