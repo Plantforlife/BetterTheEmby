@@ -2943,13 +2943,18 @@ html.mui.mui-docscroll .page.view.mui-under {
     html.mui.mui-phonelayout .mui-pd-logo {
         display: block;
         max-width: 64%;
-        max-height: 76px;
+        height: 76px;
         margin: 0 auto 10px;
         object-fit: contain;
     }
 
+    /* (the same room as the logo, which replaces it once loaded: nothing under it moves then) */
     html.mui.mui-phonelayout .mui-pd-title {
-        margin: 0 0 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 76px;
+        margin: 0 0 10px;
         font-size: 22px;
         font-weight: 700;
         line-height: 28px;
@@ -2978,7 +2983,7 @@ html.mui.mui-docscroll .page.view.mui-under {
     /* runtime, date, the rating in a small frame, picture size */
     html.mui.mui-phonelayout .mui-pd-facts {
         display: flex;
-        justify-content: center;
+        justify-content: safe center;
         align-items: center;
         gap: 12px;
         white-space: nowrap;
@@ -3022,15 +3027,15 @@ html.mui.mui-docscroll .page.view.mui-under {
     html.mui.mui-phonelayout .mui-pd-actions {
         display: flex;
         justify-content: center;
-        gap: 14px;
-        margin-top: 14px;
+        gap: 12px;
+        margin-top: 16px;
     }
 
     html.mui.mui-phonelayout .mui-pd-btn {
         display: inline-grid;
         place-items: center;
-        width: 34px;
-        height: 34px;
+        width: 42px;
+        height: 42px;
         padding: 0;
         border: 0;
         border-radius: 50%;
@@ -3041,7 +3046,7 @@ html.mui.mui-docscroll .page.view.mui-under {
     }
 
     html.mui.mui-phonelayout .mui-pd-btn .md-icon {
-        font-size: 18px;
+        font-size: 21px;
     }
 
     html.mui.mui-phonelayout .mui-pd [hidden] {
@@ -3078,14 +3083,16 @@ html.mui.mui-docscroll .page.view.mui-under {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin: 22px 16px 8px;
+        margin: 14px 16px 0;
     }
 
     html.mui.mui-phonelayout .mui-pd-season {
         display: inline-flex;
         align-items: center;
         gap: 2px;
-        padding: 0;
+        min-height: 36px;
+        margin-left: -8px;
+        padding: 0 8px;
         border: 0;
         background: none;
         color: var(--mui-blue);
@@ -3099,7 +3106,9 @@ html.mui.mui-docscroll .page.view.mui-under {
     }
 
     html.mui.mui-phonelayout .mui-pd-epmore {
-        padding: 0;
+        min-height: 36px;
+        margin-right: -8px;
+        padding: 0 8px;
         border: 0;
         background: none;
         color: var(--mui-blue);
@@ -3110,6 +3119,7 @@ html.mui.mui-docscroll .page.view.mui-under {
     html.mui.mui-phonelayout .mui-pd-strip {
         display: flex;
         gap: 10px;
+        min-height: calc(25.3vw + 64px);
         overflow-x: auto;
         padding: 4px 16px 8px;
         scroll-snap-type: x proximity;

@@ -3284,15 +3284,19 @@
             headerPlay.onclick = function () { var v = shownView(); if (v && v.__muiPd) pdPlay(v.__muiPd); };
             left.appendChild(headerPlay);
         }
-        if (on) headerPlay.textContent = st.play.textContent;
+        if (on && headerPlay.textContent !== st.play.textContent) headerPlay.textContent = st.play.textContent;
         root.classList.toggle('mui-pd-pinned', on);
+        var item = root.classList.contains('mui-route-item');
         // the colour of the artwork's top edge goes to the document: Safari shows it in the status bar above the top
         // of the page, so the artwork runs on into it (see "the document scrolls")
-        if (st && st.bar && root.classList.contains('mui-route-item')) root.style.setProperty('--mui-bar', st.bar);
-        else root.style.removeProperty('--mui-bar');
+        rootVar('--mui-bar', st && st.bar && item ? st.bar : '');
         // and its tint to the header's band, once Play is in the header
-        if (st && st.tint && root.classList.contains('mui-route-item')) root.style.setProperty('--mui-page-tint', st.tint);
-        else root.style.removeProperty('--mui-page-tint');
+        rootVar('--mui-page-tint', st && st.tint && item ? st.tint : '');
+    }
+    function rootVar(name, value) {
+        if (root.style.getPropertyValue(name) === value) return;
+        if (value) root.style.setProperty(name, value);
+        else root.style.removeProperty(name);
     }
     var LIB_ACTIONS = [['btnShuffle', '随机播放', 'Shuffle'], ['btnSort', '排序', 'Sort'], ['btnFilter', '筛选', 'Filter'], ['btnViewSettings', '显示方式', 'View']];
     function libraryMenu(view, anchor) {
@@ -3471,11 +3475,12 @@
         if (!st || String(item.Id) !== st.id) return;
         var episode = item.Type === 'Episode';
         var bd = backdropOf(item);
-        var src = bd ? imgUrl(bd.id, 'Backdrop', bd.tag, 1280, 80, 0) :
-            item.ImageTags && item.ImageTags.Primary ? imgUrl(item.Id, 'Primary', item.ImageTags.Primary, 900, 80) : null;
+        // without a backdrop the item's own picture, but only from the full item: a tapped episode card has no
+        // backdrop of its own yet, and its still was replaced by the show's backdrop a moment later
+        var prim = !partial && item.ImageTags && item.ImageTags.Primary;
+        var src = bd ? imgUrl(bd.id, 'Backdrop', bd.tag, 1280, 80, 0) : prim ? imgUrl(item.Id, 'Primary', prim, 900, 80) : null;
         if (src && st.img.getAttribute('src') !== src) st.img.src = src;
-        var bsrc = bd ? imgUrl(bd.id, 'Backdrop', bd.tag, 96, 70, 0) :
-            item.ImageTags && item.ImageTags.Primary ? imgUrl(item.Id, 'Primary', item.ImageTags.Primary, 96, 70) : null;
+        var bsrc = bd ? imgUrl(bd.id, 'Backdrop', bd.tag, 96, 70, 0) : prim ? imgUrl(item.Id, 'Primary', prim, 96, 70) : null;
         if (bsrc && st.bgSrc !== bsrc) { st.bgSrc = bsrc; st.bg.style.backgroundImage = 'url("' + bsrc + '")'; }
         var logo = logoOf(item);
         if (logo) {
@@ -3486,8 +3491,14 @@
             st.title.hidden = false;
         }
         st.title.textContent = episode ? item.SeriesName || item.Name || '' : item.Name || '';
-        if (item.Genres) st.genres.textContent = item.Genres.slice(0, 4).join('  ');
-        if (item.Overview) st.overview.textContent = stripTags(item.Overview);
+        if (item.Genres || !partial) st.genres.textContent = (item.Genres || []).slice(0, 4).join('  ');
+        if (item.Overview || !partial) st.overview.textContent = item.Overview ? stripTags(item.Overview) : '';
+        // a show's episode line (第1季 · 第01集 · …) holds its room until an episode is picked, so nothing moves then
+        if (item.Type === 'Series' && !st.sel) {
+            st.line.hidden = false;
+            st.line.style.visibility = 'hidden';
+            if (!st.line.textContent) st.line.textContent = '\u00a0';
+        }
         if (partial) return;
         st.item = item;
         pdStills(view, st, item);
@@ -3495,26 +3506,39 @@
         if (item.Type === 'Series') pdSeries(st, item);
         else pdSelect(st, item);
     }
+    // The facts as spans (the rating in a frame). An episode card has no streams yet: it keeps the picture size shown
+    // so far until its full item comes, so the centred line doesn't jump; an unchanged line isn't redrawn.
     function pdFacts(box, it) {
+        var parts = episodeFacts(it, true), full = !!(it.MediaSources || it.MediaStreams);
+        var pic = parts.find(function (f) { return f.pic; });
+        if (full) box.__muiPic = pic ? pic.text : '';
+        else if (!pic && box.__muiPic) parts.push({ text: box.__muiPic, pic: true });
+        var key = parts.map(function (f) { return f.text; }).join('|');
+        if (box.__muiKey === key) return;
+        box.__muiKey = key;
         box.textContent = '';
-        episodeFacts(it, true).forEach(function (f) {
+        parts.forEach(function (f) {
             box.appendChild(el('span', f.rating ? 'mui-pd-rating' : '', f.text));
         });
     }
     function pdSelect(st, it) {
+        var cached = st.full && st.full[it.Id];
+        if (cached) it = cached;
         if (!st.sel || st.sel.Id !== it.Id) st.sourceId = st.audioIndex = st.subIndex = null;
         st.sel = it;
         var episode = it.Type === 'Episode';
         st.line.hidden = !episode;
+        st.line.style.visibility = '';
         st.line.textContent = episode ? [it.ParentIndexNumber != null ? L('第' + it.ParentIndexNumber + '季', 'S' + it.ParentIndexNumber) : '',
             it.IndexNumber != null ? L('第' + pad2(it.IndexNumber) + '集', 'E' + pad2(it.IndexNumber)) : '', it.Name || ''].filter(Boolean).join(' · ') : '';
         pdFacts(st.facts, it);
         pdState(st);
         Array.prototype.forEach.call(st.strip.children, function (c) { c.classList.toggle('mui-pd-picked', c.dataset.id === String(it.Id)); });
         // the full item for the facts (its picture's size) and its current resume point
-        if (!it.MediaSources && !it.MediaStreams) {
+        if (cached || (!it.MediaSources && !it.MediaStreams)) {
             var a = api();
             a.getItem(a.getCurrentUserId(), it.Id).then(function (full) {
+                (st.full = st.full || {})[full.Id] = full;
                 if (!st.sel || st.sel.Id !== full.Id) return;
                 st.sel = full;
                 pdFacts(st.facts, full);
@@ -3525,13 +3549,17 @@
     // Play says where it resumes (继续 16:04) or 播放; played applies to what Play plays, favorite to the page's item
     function pdState(st) {
         var it = st.sel || st.item || {}, ud = it.UserData || {}, pos = ud.PlaybackPositionTicks || 0;
-        st.play.textContent = pos > 0 ? L('继续 ', 'Resume ') + clock(pos / 1e7) : L('播放', 'Play');
+        var label = pos > 0 ? L('继续 ', 'Resume ') + clock(pos / 1e7) : L('播放', 'Play');
+        if (st.play.textContent !== label) st.play.textContent = label;
         st.watched.classList.toggle('mui-pd-lit', !!ud.Played);
         var fav = !!(st.item && st.item.UserData && st.item.UserData.IsFavorite);
         st.fav.classList.toggle('mui-pd-lit', fav);
-        st.fav.firstChild.textContent = fav ? 'favorite' : 'favorite_border';
+        var glyph = fav ? 'favorite' : 'favorite_border';
+        if (st.fav.firstChild.textContent !== glyph) st.fav.firstChild.textContent = glyph;
+        // versions are known from the full item only: an episode card leaves the button as it was until then (it used
+        // to hide it for a moment, and the centred row of buttons jumped twice on every episode picked)
         var x = pdStreams(st);
-        st.version.hidden = !(x.item && x.item.MediaSources && x.item.MediaSources.length > 1);
+        if (x.item) st.version.hidden = !(x.item.MediaSources && x.item.MediaSources.length > 1);
         syncHeaderPlay();
     }
     // what Play plays: the item (or selected episode) with its full data, the version picked and its streams
@@ -3719,10 +3747,10 @@
         st.season.textContent = season.Name || L('第' + season.IndexNumber + '季', 'Season ' + season.IndexNumber);
         if (st.seasons.length > 1) st.season.appendChild(icon('unfold_more'));
         a.getEpisodes(st.item.Id, { userId: uid, seasonId: season.Id, Fields: 'Overview,PrimaryImageAspectRatio' }).then(function (r) {
-            if (st.seasonItem !== season) return;
+            if (st.seasonItem !== season || !st.root.isConnected) return;
             var list = r && r.Items || [];
             st.strip.textContent = '';
-            list.forEach(function (ep) {
+            list.forEach(function (ep, i) {
                 var card = el('button', 'mui-pd-ep');
                 card.type = 'button';
                 card.dataset.id = ep.Id;
@@ -3730,7 +3758,7 @@
                 if (ep.ImageTags && ep.ImageTags.Primary) {
                     var im = el('img');
                     im.alt = '';
-                    im.loading = 'lazy';
+                    im.loading = i < 4 ? 'eager' : 'lazy';
                     im.decoding = 'async';
                     im.src = imgUrl(ep.Id, 'Primary', ep.ImageTags.Primary, 360, 80);
                     pic.appendChild(im);
@@ -3842,7 +3870,7 @@
         var streams = ep.MediaStreams || (ep.MediaSources && ep.MediaSources[0] && ep.MediaSources[0].MediaStreams) || [];
         var v = streams.find(function (s) { return s.Type === 'Video'; });
         if (v && v.Height) parts.push(pictureSize(v));
-        if (asParts) return parts.map(function (t) { return { text: t, rating: t === rating }; });
+        if (asParts) return parts.map(function (t) { return { text: t, rating: t === rating, pic: !!(v && v.Height) && t === parts[parts.length - 1] }; });
         return parts.join('   ');
     }
 
