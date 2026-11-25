@@ -58,7 +58,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 > Work in progress: usable, but unfinished (see the note at the top).
 
-- After Emby's iOS app: a fixed translucent header and a floating tab bar (Home, Favorites, Search, Settings) that the rows pass under, compact rows with a blue 更多, and details drawn as a layer at the top of the page: artwork behind the header fading into a page tinted from it, the centred logo, facts, a blue 继续 16:04 / 播放 pill and small round buttons.
+- After Emby's iOS app: pages that run on under Safari's status bar and toolbar, a fixed header with no band and search on the right (no tab bar), compact rows with a blue 更多, and details drawn as a layer at the top of the page: artwork behind the header fading into a page tinted from it, the centred logo, facts, a blue 继续 16:04 / 播放 pill and small round buttons.
 - On a show, the episode row picks what Play plays: the selected episode's name, date and outline follow, and the pill switches between 继续 and 播放.
 - Round buttons on details for played, favourite, Open in, version, audio track and subtitles (the choice goes to Play), and a version panel listing each version's size, bit rate, resolution and codec; ⋯ in the header opens Emby's menu. Further down come the stills, and once Play scrolls away a small Play stays in the header. A library keeps its views, sort and filter in a ⋯ menu; a season opens as a plain episode list, a person as a grid of their films and shows.
 - A details page slides in from the right over the page it was opened from; going back returns to where you were. Pages appear once, in their final shape, and scroll in Emby's own containers with no blurred layers or effects tied to scrolling.
