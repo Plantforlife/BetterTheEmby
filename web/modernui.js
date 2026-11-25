@@ -180,6 +180,9 @@
         hooked = true;
         patchPersonCredits();
         patchLibraryTabs();
+        if (SETTINGS.phoneLayout !== false && window.Emby && typeof Emby.importModule === 'function') {
+            patchScroller().then(function (ok) { docReady = !!ok; syncDocScroll(); }, function (e) { console.warn('[ModernUI] scroller', e); });
+        }
         window.require(['playbackManager', 'events'], function (p, ev) {
             pm = p && p.default ? p.default : p;
             events = ev && ev.default ? ev.default : ev;
@@ -539,6 +542,8 @@
     function onViewShow(e) {
         var view = e.target;
         if (!view || !view.classList) return;
+        // phones: the page comes back where it was left, a new one starts at the top (see "the document scrolls")
+        if (docScroll && view.classList.contains('page')) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
         // dashboard pages (settings, plugins) aren't views: they get no art, and the last page's goes
         if (!view.classList.contains('view')) {
             if (view.classList.contains('page')) {
@@ -786,10 +791,11 @@
         tabsQueued = requestAnimationFrame(function () { tabsQueued = 0; syncTabs(false); });
     }
 
-    // the tab we leave stops sliding in
+    // the tab we leave stops sliding in, and on phones keeps its place in the document (see "the document scrolls")
     function onBeforeTabChange(e) {
         var bar = e.target;
         if (bar && bar.classList && bar.classList.contains('tabs-viewmenubar')) stopTabSlide(document.querySelector('.view.withTabs:not(.hide)'));
+        if (docScroll && bar && bar.classList && bar.classList.contains('tabs-viewmenubar')) docSave(pageFrame());
     }
 
     function stopTabSlide(view) {
@@ -800,10 +806,12 @@
 
     // a tab switch: the new tab's content slides in from the side of the tab that was picked
     function onTabChange(e) {
-        setTimeout(function () { syncTabs(false); updateSpotlights(); updatePageArt(); syncTabBar(); }, 0);
+        setTimeout(function () { syncTabs(false); updateSpotlights(); updatePageArt(); }, 0);
         var d = e.detail || {}, bar = e.target, to = d.selectedTabIndex, from = d.previousIndex;
         if (!bar || !bar.classList || !bar.classList.contains('tabs-viewmenubar')) return;
         if (to == null || from == null || +from < 0 || +to === +from) return;
+        // Emby has made the new tab active by now: it comes back where it was left
+        if (docScroll) docRestore(pageFrame());
         if (reduceMotion || !window.MutationObserver) return;
         var view = document.querySelector('.view.withTabs:not(.hide)');
         if (!view) return;
@@ -1051,6 +1059,8 @@
     function onViewBeforeHide(e) {
         var view = e.target;
         if (!view || !view.classList) return;
+        // phones: where the page was left, for when it comes back (see "the document scrolls")
+        if (docScroll && view.classList.contains('page')) docSave(pageFrame(view));
         if (isPhone()) phoneLeave(view);
         if (view.__muiRelease) view.__muiRelease(true);
         if (view.__muiCancelTabEnter) view.__muiCancelTabEnter();
@@ -3010,6 +3020,100 @@
         page();
     });
 
+    // ---------- phones: the document scrolls, the way an ordinary site does ----------
+
+    // Safari shrinks its toolbar as a page scrolls, shows the page under the status bar and the toolbar, and goes
+    // back to the top on a tap on the status bar, but only while the document itself scrolls (Chrome on Android
+    // hides its address bar the same way). Emby locks the document and scrolls a container per page instead: the
+    // page itself or its tab, an emby-scroller marked data-bindheader. On phones that container is let out into the
+    // document (modernui.css, html.mui-docscroll) and its scroller is told so: positions, sizes and scrolling go to
+    // the document, and the document's scroll events go on to the container, where Emby's virtual grids and its
+    // header listen. Each page and each tab keeps its own place, as it did in its own container.
+    var FRAME = '.scrollFrameY[data-bindheader="true"]';
+    var docEl = document.scrollingElement || document.documentElement, docScroll = false, docReady = false;
+    function docY(includeOverscroll) {
+        var y = docEl.scrollTop;
+        return includeOverscroll === true ? y : Math.max(0, y);
+    }
+    function docScrollTo(y, behavior) {
+        y = Math.max(0, Math.round(y || 0));
+        try { docEl.scrollTo({ top: y, behavior: behavior || 'instant' }); } catch (e) { docEl.scrollTop = y; }
+    }
+    function docSave(frame) { if (frame) frame.__muiDocY = docY(); }
+    function docRestore(frame) { docScrollTo(frame && frame.__muiDocY || 0); }
+    // what scrolls a page: the page itself, or its active tab (one of Emby's or one of ours)
+    function pageFrame(page) {
+        page = page || document.querySelector('.page:not(.hide):not(.dialog)');
+        if (!page || !page.matches) return null;
+        if (page.matches(FRAME)) return page;
+        return page.querySelector(':scope > .tabContent.is-active') || page.querySelector(':scope > ' + FRAME);
+    }
+    function isDocScroller(s) {
+        var f = s && s.frame;
+        return docScroll && !!f && !(s.options && s.options.horizontal) && f.getAttribute('data-bindheader') === 'true' && !f.closest('.dialog');
+    }
+    // Emby's scroller (smoothscroller.js), for the containers that scroll pages. Scrolling to an element (focus
+    // scrolling, for keyboards and remotes) goes through slideTo and does nothing there; touch doesn't use it.
+    function patchScroller() {
+        return Emby.importModule('./modules/scroller/smoothscroller.js').then(function (m) {
+            var proto = (m && m.default || m).prototype;
+            if (!proto || typeof proto.getScrollTop !== 'function') return false;
+            if (proto.__muiDoc) return true;
+            proto.__muiDoc = true;
+            function over(name, fn) {
+                var own = proto[name];
+                if (typeof own === 'function') proto[name] = function () { return isDocScroller(this) ? fn.apply(this, arguments) : own.apply(this, arguments); };
+            }
+            over('getScrollTop', docY);
+            over('getLastScrollTop', docY);
+            over('getScrollHeight', function () { return docEl.scrollHeight; });
+            // the screen, where the container's box was: Emby's virtual grids measure what is in view against it
+            over('getScrollContainerBoundingClientRect', function () {
+                var f = this.frame.getBoundingClientRect(), h = Math.max(window.innerHeight, docEl.clientHeight);
+                return { left: f.left, right: f.right, width: f.width, x: f.left, top: 0, y: 0, bottom: h, height: h };
+            });
+            over('scrollToPosition', function (pos) {
+                var top = pos && (pos.position != null ? pos.position : pos.top);
+                if (top != null) docScrollTo(top, pos.behavior || 'smooth');
+                return Promise.resolve();
+            });
+            over('scrollBy', function (delta) { if (delta) docScrollTo(docY() + delta); });
+            return true;
+        });
+    }
+    function onDocScroll() {
+        if (!docScroll) return;
+        var f = pageFrame();
+        if (f) {
+            f.dispatchEvent(new Event('scroll'));
+        }
+    }
+    // the page's scrolling moves between the document and its container (at start, and when a phone turns
+    // sideways, which is no phone layout any more): it keeps its place, and Emby's scrollers and virtual grids
+    // measure again
+    function syncDocScroll() {
+        var on = docReady && isPhone();
+        if (on === docScroll) return;
+        var f = pageFrame(), y = f ? (docScroll ? docY() : f.scrollTop) : 0;
+        docScroll = on;
+        root.classList.toggle('mui-docscroll', on);
+        if (on) {
+            if (f) f.scrollTop = 0;
+            docScrollTo(y);
+        } else {
+            docScrollTo(0);
+            if (f) f.scrollTop = y;
+        }
+        document.querySelectorAll(FRAME).forEach(function (fr) {
+            if (fr.scroller && typeof fr.scroller.notifyResized === 'function') fr.scroller.notifyResized();
+            fr.querySelectorAll('.itemsContainer').forEach(function (ic) {
+                var vs = ic.scroller;
+                if (vs && typeof vs._scrollTargetSizeChanged === 'function') vs._scrollTargetSizeChanged([]);
+            });
+        });
+        if (f) f.dispatchEvent(new Event('scroll'));
+    }
+
     // ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
     // Emby lays the bar out as one row, with the position slider pinned along its top edge and only the elapsed time
     // shown. The stylesheet turns it into a grid with the slider under the transport; here the elapsed time moves out
@@ -3086,7 +3190,6 @@
         root.classList.toggle('mui-route-home', r.path === 'home' || r.path === 'home.html');
         root.classList.toggle('mui-route-lib', lib);
         if (r.path !== 'item') root.classList.remove('mui-route-season', 'mui-route-person', 'mui-route-named');
-        syncTabBar(r);
         syncHeaderMore(r.path === 'item' || lib);
         syncHeaderFav(view);
         pushIn(view, r, back);
@@ -3113,7 +3216,8 @@
         headerFav = headerButton('mui-header-fav', 'favorite_border', L('收藏', 'Favorite'), function () { personFav(shownView()); });
         headerTop = headerButton('mui-header-top', 'arrow_upward', L('回到顶部', 'Back to top'), function () {
             var view = shownView();
-            if (view) viewScroller(view).scrollTo({ top: 0, behavior: 'smooth' });
+            if (docScroll) docScrollTo(0, 'smooth');
+            else if (view) viewScroller(view).scrollTo({ top: 0, behavior: 'smooth' });
         });
         headerMore = headerButton('mui-header-more', 'more_horiz', L('更多', 'More'), function () {
             var view = shownView();
@@ -3173,11 +3277,12 @@
             headerPlay.onclick = function () { var v = shownView(); if (v && v.__muiPd) pdPlay(v.__muiPd); };
             left.appendChild(headerPlay);
         }
-        if (on) {
-            headerPlay.textContent = st.play.textContent;
-            root.style.setProperty('--mui-page-tint', st.tint || 'rgb(20, 20, 22)');
-        }
+        if (on) headerPlay.textContent = st.play.textContent;
         root.classList.toggle('mui-pd-pinned', on);
+        // the colour of the artwork's top edge goes to the document: Safari shows it in the status bar above the top
+        // of the page, so the artwork runs on into it (see "the document scrolls")
+        if (st && st.bar && root.classList.contains('mui-route-item')) root.style.setProperty('--mui-bar', st.bar);
+        else root.style.removeProperty('--mui-bar');
     }
     var LIB_ACTIONS = [['btnShuffle', '随机播放', 'Shuffle'], ['btnSort', '排序', 'Sort'], ['btnFilter', '筛选', 'Filter'], ['btnViewSettings', '显示方式', 'View']];
     function libraryMenu(view, anchor) {
@@ -3200,61 +3305,14 @@
         }).catch(function () { });
     }
 
-    // the tab bar: Home, Favorites, Search, Settings, on those pages only
-    var tabBar = null;
-    var TABS = [
-        ['home', 'home', '首页', 'Home', 'goHome'],
-        ['favorites', 'favorite', '收藏', 'Favorites', 'showFavorites'],
-        ['search', 'search', '搜索', 'Search', 'showSearch'],
-        ['settings', 'settings', '设置', 'Settings', 'showSettings']
-    ];
-    function tabOf(r) {
-        if (r.path === 'home' || r.path === 'home.html') {
-            var active = document.querySelector('.skinHeader .emby-tab-button-active');
-            return active && active.getAttribute('data-index') === '1' ? 'favorites' : 'home';
-        }
-        if (/^search/.test(r.path)) return 'search';
-        if (/^favorites/.test(r.path)) return 'favorites';
-        if (/^(mypreferences|settings)/.test(r.path)) return 'settings';
-        return null;
-    }
-    function syncTabBar(r) {
-        var current = isPhone() ? tabOf(r || routeInfo()) : null;
-        root.classList.toggle('mui-tabbar-on', !!current);
-        if (!current) return;
-        if (!tabBar) {
-            tabBar = el('nav', 'mui-tabbar');
-            TABS.forEach(function (t) {
-                var b = el('button', 'mui-tabbar-tab');
-                b.type = 'button';
-                b.setAttribute('data-tab', t[0]);
-                b.append(icon(t[1]), el('span', '', L(t[2], t[3])));
-                b.onclick = function () {
-                    if (t[0] === tabOf(routeInfo())) {
-                        var page = document.querySelector('.page.view:not(.hide)');
-                        var f = page && (page.querySelector(':scope > .tabContent.is-active') || page);
-                        if (f) f.scrollTo({ top: 0, behavior: 'smooth' });
-                        return;
-                    }
-                    window.require(['appRouter'], function (m) { var ar = m.default || m; if (ar[t[4]]) ar[t[4]](); });
-                };
-                tabBar.appendChild(b);
-            });
-            document.body.appendChild(tabBar);
-        }
-        Array.prototype.forEach.call(tabBar.children, function (b) {
-            b.classList.toggle('mui-tabbar-on', b.getAttribute('data-tab') === current);
-        });
-    }
-
     // A detail page slides in from the right over the page it was opened from, which stays where it was underneath
     // until the slide ends (Emby hides it at once). Going back shows the page at once: the system gesture moves it.
     var lastLeft = null;
     function phoneLeave(view) {
         Array.prototype.forEach.call(document.querySelectorAll('.mui-sheet'), function (s) { s.remove(); });
         if (!view.classList.contains('page')) return;
-        var frame = view.querySelector(':scope > .tabContent.is-active') || view;
-        lastLeft = { view: view, frame: frame, y: frame.scrollTop, at: Date.now() };
+        var frame = pageFrame(view) || view;
+        lastLeft = { view: view, frame: frame, y: docScroll ? docY() : frame.scrollTop, at: Date.now() };
     }
     function pushIn(view, r, back) {
         var under = lastLeft;
@@ -3286,7 +3344,7 @@
     // artwork running up behind the header and fading into a page tinted from it, then the centred logo, facts, a blue
     // Play pill, round buttons and the overview; on a show an episode row picks what Play plays. The layer goes in
     // before the page shows (viewbeforeshow), from what the tapped card already knew, so the page appears once in its
-    // final shape and what arrives later only fills it in. It lives in Emby's scroll container (nothing is fixed,
+    // final shape and what arrives later only fills it in. It lives in the page (nothing is fixed,
     // blurred or tied to scrolling), and Emby's rows under it (cast, similar) stay Emby's.
     var phoneTap = null;
     var PD_TYPES = { Movie: 1, Series: 1, Episode: 1, Video: 1, MusicVideo: 1, Trailer: 1 };
@@ -3608,7 +3666,16 @@
             var k = .3 / (d.length / 4);
             var tint = 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')';
             view.style.setProperty('--mui-tint', tint);
-            if (view.__muiPd) view.__muiPd.tint = tint;
+            // and the colour of its top edge as the artwork shows it (cover-cropped to its middle), for the status bar
+            g.drawImage(img, img.naturalWidth * .27, 0, img.naturalWidth * .46, img.naturalHeight * .06, 0, 0, 8, 2);
+            d = g.getImageData(0, 0, 8, 2).data;
+            r = gr = b = 0;
+            for (i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
+            k = 1 / (d.length / 4);
+            if (view.__muiPd) {
+                view.__muiPd.tint = tint;
+                view.__muiPd.bar = 'rgb(' + Math.round(r * k) + ',' + Math.round(gr * k) + ',' + Math.round(b * k) + ')';
+            }
             syncHeaderPlay();
         } catch (e) { }
     }
@@ -3785,17 +3852,18 @@
         document.addEventListener('viewhide', function () { setTimeout(updateSpotlights, 0); }, true);
         document.addEventListener('beforetabchange', onBeforeTabChange, true);
         document.addEventListener('tabchange', onTabChange, true);
+        window.addEventListener('scroll', onDocScroll, { passive: true });
         if (phoneQuery) {
             var onPhoneWidthChange = function () {
+                syncDocScroll();
                 updateSpotlights();
                 updatePageArt();
-                syncTabBar();
             };
             if (phoneQuery.addEventListener) phoneQuery.addEventListener('change', onPhoneWidthChange);
             else if (phoneQuery.addListener) phoneQuery.addListener(onPhoneWidthChange);
         }
         window.addEventListener('hashchange', function () { setTimeout(updateSpotlights, 50); });
-        window.addEventListener('resize', function () { queueTabs(); queueNav(); });
+        window.addEventListener('resize', function () { queueTabs(); queueNav(); onDocScroll(); });
         document.addEventListener('load', onImageEvent, true);
         document.addEventListener('error', onImageEvent, true);
         document.addEventListener('pointerup', onInput, true);

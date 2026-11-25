@@ -2237,7 +2237,111 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
    Emby draws a page once, so nothing pops in or is swapped after it shows. Nothing moves with the scroll, and
    nothing that scrolls sits under a backdrop filter (each one costs the GPU a copy and a blur every frame).
    Album Tint's phone layout of the music player follows this block. */
-.mui-tabbar, .mui-pd, .mui-works, .mui-stills, .mui-sheet { display: none; }
+/* Phones: the page scrolls the document, the way an ordinary site does (html.mui-docscroll, which modernui.js sets
+   on phones once Emby's scroller knows about it). Safari then shrinks its toolbar as the page scrolls, shows the page
+   under the status bar and the toolbar, and goes back to the top on a tap on the status bar; it does none of that
+   while a container inside a locked document scrolls, which is how Emby works. So the document is unlocked, and
+   the page and what scrolls it (the page itself, or its active tab) are let out of their full-screen boxes into
+   the flow of the document. Pages Emby has hidden (display: none) and dialogs stay as they are. */
+html.mui.mui-docscroll:not(.withDialogOpen) {
+    overflow-y: auto !important;
+}
+
+html.mui.mui-docscroll,
+html.mui.mui-docscroll body {
+    height: auto !important;
+}
+
+html.mui.mui-docscroll body {
+    overflow: visible !important;
+    overflow-x: clip !important;
+    contain: none !important;
+}
+
+html.mui.mui-docscroll .page:not(.hide):not(.dialog):is(.withTabs, .scrollFrameY[data-bindheader="true"], :has(> .scrollFrameY[data-bindheader="true"])) {
+    position: relative !important;
+    top: auto !important;
+    bottom: auto !important;
+    min-height: 100vh;
+    min-height: 100svh;
+    contain: none !important;
+}
+
+html.mui.mui-docscroll .page:not(.hide):not(.dialog) > .tabContent.is-active,
+html.mui.mui-docscroll .page:not(.hide):not(.dialog) > .scrollFrameY[data-bindheader="true"],
+html.mui.mui-docscroll .page.scrollFrameY[data-bindheader="true"]:not(.hide):not(.dialog) {
+    position: relative !important;
+    top: auto !important;
+    bottom: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    contain: none !important;
+}
+
+/* the page a detail page slides in over (modernui.js; Emby has hidden it already) is held on the screen in a box of
+   its own, scrolled where it was, until the slide ends */
+html.mui.mui-docscroll .page.view.mui-under {
+    position: fixed !important;
+    inset: 0 !important;
+}
+
+@media (max-width: 40em) {
+    /* Behind Safari 26's status bar and toolbar WebKit puts a solid fill whenever it finds a "fixed container" at that
+       edge (LocalFrameView::fixedContainerEdges): it hit-tests a point 4px inside the edge and walks up from what it
+       hits to the first position:fixed or sticky box at least 90% as wide as the screen; the fill takes that box's
+       background colour, or a colour sampled from the page, and only without such a box does the page show behind
+       the clock and the toolbar. The top edge is sampled until the page is first scrolled or touched, and an edge
+       once found is kept for as long as its box is rendered and visibility: visible, so in a single-page app like
+       Emby the header found at start held the status bar for good (as Emby's full-screen background layer and a tab
+       bar along the bottom held the toolbar). A box with visibility: hidden is neither hit nor kept: the header and
+       the full-screen layers are hidden, and what is in them stays visible (the header's rows get layers of their
+       own from position: relative). So the header paints no band: its buttons float on fills of their own, as
+       Safari's do, and its title carries a shadow. */
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader),
+    html.mui.mui-phonelayout .backgroundContainer,
+    html.mui.mui-phonelayout .backdropContainer,
+    html.mui.mui-phonelayout #albumtint-bg {
+        visibility: hidden !important;
+    }
+
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) > *,
+    html.mui.mui-phonelayout .backdropContainer > *,
+    html.mui.mui-phonelayout #albumtint-bg > * {
+        visibility: visible;
+    }
+
+    html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) > * {
+        position: relative;
+    }
+
+    html.mui.mui-phonelayout .skinHeader.skinHeader.skinHeader:not(.videoOsdHeader) {
+        background: none !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        box-shadow: none !important;
+    }
+
+    /* With Emby's background layer transparent, the page's colour is the document's: Safari shows it above the top of
+       the page and when the page is pulled past its ends. On a detail page it is the colour of the artwork's top edge
+       (--mui-bar, modernui.js), so the artwork runs on into the status bar. (Album pages: albumtint.js.) */
+    html.mui.mui-phonelayout:not(.albumtint-page) {
+        background-color: #141414 !important;
+    }
+
+    html.mui.mui-phonelayout.mui-route-item:not(.albumtint-page) {
+        background-color: var(--mui-bar, #141414) !important;
+    }
+
+    html.mui.mui-phonelayout.theme-light {
+        background-color: #fff !important;
+    }
+
+    html.mui.mui-phonelayout .backgroundContainer {
+        background: transparent !important;
+    }
+}
+
+.mui-pd, .mui-works, .mui-stills, .mui-sheet { display: none; }
 /* (Emby's header styles give buttons a display of their own) */
 .mui-header-more, .mui-header-fav, .mui-header-top, .mui-header-play { display: none !important; }
 
@@ -2253,7 +2357,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         display: none !important;
     }
 
-    /* ---- header: fixed (Emby slides it away while scrolling down), translucent over lists, clear on details ---- */
+    /* ---- header: fixed (Emby would slide it away while scrolling down), with no band (see "Safari 26" above) ---- */
     html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) {
         translate: none !important;
         transform: none !important;
@@ -2264,18 +2368,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         visibility: visible !important;
     }
 
-    html.mui.mui-phonelayout.theme-dark .skinHeader:not(.videoOsdHeader) {
-        background-color: rgba(10, 10, 12, .84) !important;
-        -webkit-backdrop-filter: none !important;
-        backdrop-filter: none !important;
-        box-shadow: none !important;
-    }
-
-    html.mui.mui-phonelayout.theme-dark.mui-route-item .skinHeader:not(.videoOsdHeader) {
-        background-color: transparent !important;
-    }
-
-    /* its buttons: 32px circles */
+    /* its buttons: 32px circles on a dark fill of their own (the page scrolls under them) */
     html.mui.mui-phonelayout.theme-dark .skinHeader:not(.videoOsdHeader) .headerButton {
         width: 32px;
         height: 32px;
@@ -2283,12 +2376,8 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         margin: 0 4px;
         padding: 0;
         border-radius: 50%;
-        background: rgba(255, 255, 255, .1);
+        background: rgba(18, 18, 22, .62);
         transition: none !important;
-    }
-
-    html.mui.mui-phonelayout.theme-dark.mui-route-item .skinHeader:not(.videoOsdHeader) .headerButton {
-        background: rgba(0, 0, 0, .38);
     }
 
     html.mui.mui-phonelayout .skinHeader:not(.videoOsdHeader) .headerButton .md-icon {
@@ -2307,6 +2396,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         white-space: nowrap;
         font-size: 15px;
         font-weight: 600;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, .75);
         pointer-events: none;
     }
 
@@ -2328,7 +2418,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         visibility: hidden !important;
     }
 
-    /* the home page's Home / Favorites tabs are the tab bar's; a library's tabs are in the header's ⋯ menu */
+    /* no tab row on the home page (as in Emby's iOS app); a library's tabs are in the header's ⋯ menu */
     html.mui.mui-phonelayout:is(.mui-route-home, .mui-route-lib) .skinHeader .headerMiddle {
         display: none !important;
     }
@@ -2381,60 +2471,9 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         display: none;
     }
 
-    /* ---- the tab bar (modernui.js): a floating capsule the rows pass under; Emby's own tab bar goes ---- */
+    /* ---- no tab bar along the bottom (Emby's own goes too): search is in the header, the rest in Emby's menu ---- */
     html.mui.mui-phonelayout .appfooter .dockedtabs {
         display: none !important;
-    }
-
-    html.mui.mui-phonelayout.mui-tabbar-on .mui-tabbar {
-        position: fixed;
-        z-index: 1000;
-        left: 14px;
-        right: 14px;
-        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-        display: flex;
-        gap: 2px;
-        max-width: 400px;
-        height: 56px;
-        margin: 0 auto;
-        padding: 4px;
-        box-sizing: border-box;
-        border-radius: 28px;
-        background: rgba(34, 34, 38, .82);
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 10px 28px rgba(0, 0, 0, .5);
-    }
-
-    html.mui.mui-phonelayout .mui-tabbar-tab {
-        flex: 1 1 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 1px;
-        min-width: 0;
-        padding: 0;
-        border: 0;
-        border-radius: 24px;
-        background: transparent;
-        color: rgba(255, 255, 255, .62);
-        font: inherit;
-        font-size: 10px;
-        line-height: 12px;
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    html.mui.mui-phonelayout .mui-tabbar-tab .md-icon {
-        font-size: 22px;
-    }
-
-    html.mui.mui-phonelayout .mui-tabbar-tab.mui-tabbar-on {
-        background: rgba(255, 255, 255, .12);
-        color: var(--mui-blue);
-    }
-
-    /* the pages that show it end above it */
-    html.mui.mui-phonelayout.mui-tabbar-on .page:not(.hide) :is(.sections.scrollSlider, .padded-bottom-page) {
-        padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
     /* ---- nothing that scrolls or moves is blurred: buttons, selects, card buttons, menus, the drawer, dialogs ---- */
@@ -3143,7 +3182,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
     /* ---- home's header: Emby's mark in the left circle (it still opens the menu) ---- */
     html.mui.mui-phonelayout.theme-dark.mui-route-home .skinHeader:not(.videoOsdHeader) .headerMenuButton {
         color: transparent !important;
-        background: rgba(255, 255, 255, .1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2352b54b' d='M12 1.5 21.5 7v10L12 22.5 2.5 17V7z'/%3E%3Cpath fill='%23fff' d='M9.6 7.6 16.6 12l-7 4.4z'/%3E%3C/svg%3E") center / 18px no-repeat;
+        background: rgba(18, 18, 22, .62) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2352b54b' d='M12 1.5 21.5 7v10L12 22.5 2.5 17V7z'/%3E%3Cpath fill='%23fff' d='M9.6 7.6 16.6 12l-7 4.4z'/%3E%3C/svg%3E") center / 18px no-repeat;
     }
 
     /* ---- details and libraries: search and the header's ⋯ (modernui.js) share a capsule on the right ---- */
@@ -3158,11 +3197,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         margin-right: 4px;
         padding: 0 3px;
         border-radius: 16px;
-        background: rgba(0, 0, 0, .38);
-    }
-
-    html.mui.mui-phonelayout.mui-route-lib .skinHeader:not(.videoOsdHeader) .headerRight {
-        background: rgba(255, 255, 255, .1);
+        background: rgba(18, 18, 22, .62);
     }
 
     html.mui.mui-phonelayout.theme-dark:is(.mui-route-item, .mui-route-lib) .skinHeader:not(.videoOsdHeader) .headerRight .headerButton {
@@ -3194,7 +3229,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         color: var(--mui-blue);
     }
 
-    /* ---- details: once Play has scrolled under the header, a small copy of it there, on the page's tint ---- */
+    /* ---- details: once Play has scrolled under the header, a small copy of it there ---- */
     html.mui.mui-phonelayout .mui-header-play {
         display: block !important;
         position: absolute;
@@ -3223,16 +3258,17 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         pointer-events: auto;
     }
 
-    html.mui.mui-phonelayout.theme-dark.mui-route-item.mui-pd-pinned .skinHeader:not(.videoOsdHeader) {
-        background-color: var(--mui-page-tint, rgb(20, 20, 22)) !important;
-    }
-
-    /* a library: back, its name and ⋯; its tabs and its shuffle, sort and filter are in the ⋯ menu */
-    html.mui.mui-phonelayout.mui-route-lib .skinHeader:not(.videoOsdHeader) :is(.headerMenuButton, .headerUserButton, .headerSearchButton) {
+    /* a library: back, its name, search and ⋯; its tabs and its shuffle, sort and filter are in the ⋯ menu */
+    html.mui.mui-phonelayout.mui-route-lib .skinHeader:not(.videoOsdHeader) :is(.headerMenuButton, .headerUserButton) {
         display: none !important;
     }
 
     html.mui.mui-phonelayout.mui-route-lib .skinHeader:not(.videoOsdHeader) .headerBackButton {
+        display: inline-flex !important;
+    }
+
+    /* search on the right of the home page's header and a library's */
+    html.mui.mui-phonelayout:is(.mui-route-home, .mui-route-lib) .skinHeader:not(.videoOsdHeader) .headerSearchButton {
         display: inline-flex !important;
     }
 
@@ -3264,16 +3300,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         text-align: start !important;
     }
 
-    /* ---- seasons and people (modernui.js marks them): a solid header with the name ---- */
-    html.mui.mui-phonelayout.theme-dark.mui-route-item.mui-route-named .skinHeader:not(.videoOsdHeader) {
-        background-color: rgba(10, 10, 12, .84) !important;
-    }
-
-    html.mui.mui-phonelayout.theme-dark.mui-route-item.mui-route-named .skinHeader:not(.videoOsdHeader) .headerLeft .headerButton,
-    html.mui.mui-phonelayout.theme-dark.mui-route-item.mui-route-named .skinHeader:not(.videoOsdHeader) .headerRight {
-        background-color: rgba(255, 255, 255, .1);
-    }
-
+    /* ---- seasons and people (modernui.js marks them): their name in the header ---- */
     /* (Emby's own title there is the show's logo, kept transparent until its image loads, or nothing) */
     html.mui.mui-phonelayout.mui-route-item.mui-route-named .skinHeader:not(.videoOsdHeader) .pageTitle {
         visibility: visible !important;
@@ -3617,7 +3644,7 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         pointer-events: none;
     }
 
-    /* ---- the mini player: a rounded, solid bar, above the tab bar where that shows ---- */
+    /* ---- the mini player: a rounded, solid bar along the bottom ---- */
     html.mui.mui-phonelayout .appfooter {
         background: transparent !important;
         -webkit-backdrop-filter: none !important;
@@ -3631,12 +3658,8 @@ html.mui .mui-searchpage .sections .verticalSection + .verticalSection {
         pointer-events: auto;
     }
 
-    html.mui.mui-phonelayout.mui-tabbar-on .appfooter {
-        bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
-    }
-
     html.mui.mui-phonelayout .appfooter .nowPlayingBar.mui-bar {
-        margin: 0 12px 8px;
+        margin: 0 12px calc(8px + env(safe-area-inset-bottom, 0px));
         overflow: hidden;
         border-radius: 16px;
         background: rgb(36, 36, 40) !important;
