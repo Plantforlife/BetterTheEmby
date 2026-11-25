@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.0.3.32 on the test server)
+## Unreleased (1.0.3.33 on the test server)
 
 - Android: videos can play in an external player, REX Player by default. New settings **External player on Android** (off by default) and **Package of the external player** (`xyz.mpv.rex`; empty lets Android ask). With it on, in an Android browser or the web client added to the home screen, every way of playing a video (play and resume buttons, episode and Continue Watching cards, the phone layout's buttons, the context menu) opens the file itself in that player, not transcoded, in the chosen version, with its title and from where Emby would have started. Music, Live TV, remote files and casting stay with Emby.
 - Android browsers showing the desktop site (Edge on Android, whose user agent then reads "X11; Linux x86_64") count as Android too, by a touch screen as the main pointer; they played videos in the browser.
@@ -21,7 +21,7 @@
 - Phones: the document scrolls again, as in 1.0.2, so pages run on under Safari's status bar and toolbar instead of ending in bands of solid colour (Safari filled both strips with the colour of the header, of Emby's full-screen background layer and of the tab bar). No tab bar: search is on the right of the header on home and in libraries. The header has no band; its buttons have dark fills of their own. On details the status bar above the page takes the colour of the artwork's top edge.
 - Phones, as agreed in a mockup: details sit on a blurred, dimmed copy of their artwork that fades into a tint taken from it (bright pictures are dimmed more); the header gets a band once the page scrolls (dark on lists, seasons and people; the page's tint on details once Play is in the header); libraries lose the letter index; row headings 16px, card titles 12px, 更多 13px, overviews 13px, slightly smaller cast cards and larger episode cards.
 - Phones: bigger round buttons on details (42px). Switching episodes no longer makes the buttons and the facts flash: the version button and the picture size wait for the full episode instead of disappearing for a moment, unchanged values aren't rewritten, and episodes already fetched show at once. The logo and the title take the same height, so the page doesn't jump when the logo loads; a show keeps room for its episode line; the season picker and 更多 are easier to tap; genres and overviews from an earlier item no longer stay.
-- Phones: a back swipe in Safari no longer leaves the page frozen for a few seconds. Safari kept its picture of the page over it until a timeout because the page drew nothing more for it to check; for a moment after each step back the page now gives it new frames.
+- Phones: a back swipe in Safari no longer leaves the page frozen for a few seconds. Safari kept its picture of the page over it until a timeout because the page drew nothing more for it to check; for a moment after each step back the page now gives it new frames and pads its render tree, which Safari compares with the size it recorded with its picture. `?muitest=` in the address shows how long the first touch took after each step back.
 
 ## 1.0.2.1 — 2026-11-07
 
