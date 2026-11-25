@@ -2371,21 +2371,6 @@ html.mui.mui-docscroll .page.view.mui-under {
     pointer-events: none;
 }
 
-/* (?muitest) how long after a step back the first touch came */
-.mui-swipetest {
-    position: fixed;
-    left: 50%;
-    top: calc(env(safe-area-inset-top, 0px) + 64px);
-    z-index: 2147483647;
-    padding: 6px 12px;
-    border-radius: 14px;
-    background: rgba(0, 0, 0, .82);
-    color: #fff;
-    font-size: 13px;
-    white-space: nowrap;
-    transform: translateX(-50%);
-    pointer-events: none;
-}
 
 .mui-pd, .mui-works, .mui-stills, .mui-sheet { display: none; }
 /* (Emby's header styles give buttons a display of their own) */

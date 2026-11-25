@@ -3123,29 +3123,31 @@
 
     // ---------- phones: Safari's back swipe ----------
     // After a back swipe Safari covers the page with a picture of the page it goes back to, and takes the picture down
-    // only once the page meets its conditions (WebKit's SnapshotRemovalTracker, iOS): it has drawn a new frame, its
-    // render tree has grown past half the size recorded with the picture, its scroll position is restored, nothing
-    // is loading. Until then, or until Safari's 3s timeout, the page looks frozen and takes no touch at all (the
-    // toolbar's back button shows no picture, so it never froze). Two of those are checked only when the page commits
-    // a frame, so after each step back or forward an invisible dot changes a few times over 2.5s (pumpFrames); and
-    // for 1.5s the render tree is padded with a few thousand empty boxes nobody sees (growRenderTree), so the size
-    // check passes whatever size Safari recorded.
-    // ?muitest= in the address (kept for the tab) shows how long after the step back the first touch arrived, and
-    // picks the measures: p the frames, i the padding, n neither (muitest=pi is the default).
+    // once the page meets its conditions (WebKit's SnapshotRemovalTracker, iOS): no load running, a new frame drawn,
+    // a render tree past half the size recorded with the picture, the scroll position restored. Until then, or until
+    // Safari's 3s timeout, the page underneath scrolls and takes touches but the screen shows the picture (the
+    // toolbar's back button shows no picture, so it never froze). The check for loads is only made when the first
+    // word Safari gets of the step back is a session-state change (pop or replace); Emby's steps change the URL's
+    // fragment, and when that came first the check was never made and only the timeout took the picture down. So the
+    // first thing done on popstate, before the browser reports the step, is a replaceState that changes nothing
+    // (r); then an invisible dot changes a few times over 2.5s, frames for the checks made on commits (p), and for 1.5s
+    // the render tree is padded with empty boxes nobody sees, so the size check passes whatever size was recorded (i).
+    // ?muitest= in the address (kept for the tab) picks the measures for a test: any of r, p, i, or n for none
+    // (rpi is the default).
     var tickDot = null, tickTimers = [], bulk = null, bulkTimer = 0;
     var swipeTest = (function () {
         try {
             var m = /[?&]muitest=([a-z]*)/.exec(location.search);
-            if (m) sessionStorage.setItem('muitest', m[1] || 'pi');
+            if (m) sessionStorage.setItem('muitest', m[1] || 'rpi');
             return sessionStorage.getItem('muitest');
         } catch (e) { return null; }
     })();
     function swipeOpt(c) { return swipeTest == null || swipeTest.indexOf(c) >= 0; }
     function onPopState() {
         if (!isPhone() || !document.body) return;
+        if (swipeOpt('r')) { try { history.replaceState(history.state, '', location.href); } catch (e) { } }
         if (swipeOpt('p')) pumpFrames();
         if (swipeOpt('i')) growRenderTree();
-        if (swipeTest != null) measureSwipe();
     }
     function pumpFrames() {
         if (!tickDot) {
@@ -3168,15 +3170,6 @@
         clearTimeout(bulkTimer);
         bulkTimer = setTimeout(function () { bulk.remove(); }, 1500);
     }
-    function measureSwipe() {
-        var t0 = performance.now();
-        document.addEventListener('touchstart', function () {
-            var t = el('div', 'mui-swipetest', L('返回后 ', 'After back: ') + Math.round(performance.now() - t0) + ' ms · ' + (swipeTest || 'pi'));
-            document.body.appendChild(t);
-            setTimeout(function () { t.remove(); }, 3000);
-        }, { capture: true, once: true, passive: true });
-    }
-
     // ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
     // Emby lays the bar out as one row, with the position slider pinned along its top edge and only the elapsed time
     // shown. The stylesheet turns it into a grid with the slider under the transport; here the elapsed time moves out
