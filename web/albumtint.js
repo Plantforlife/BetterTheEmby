@@ -1451,6 +1451,8 @@
     //  - an end that fades out or falls silent (the old song's level from an analyser, the player's volume taken out,
     //    below -42 dB for 1.2 s in its last tenth): handed over at once, skipping the silence; the next song is up
     //    within 0.3 s.
+    // A song changed by hand (next, previous, one from the queue or a list) crosses too (fxManual): the tail goes on with
+    // the old song while Emby starts the new one, over at most 2 s.
     // 'crossfade' crosses every change, 'gapless' only joins the songs (no crossing, no silence skipped), 'off' leaves
     // Emby's changes alone. A song that follows the last one on its own starts at full level (a fade-in would sound like
     // a pause). Nothing with repeat one, before 90% of a song (so it still counts as played), for songs under 30 s, or for
@@ -1548,7 +1550,8 @@
         } else if (e.type === 'seeking') {
             if (!el.paused && !tail) fxRamp(fx.gain, 0, 0.03);
         } else if (e.type === 'seeked') {
-            if (!el.paused && !tail) fxRamp(fx.gain, 1, 0.12);
+            if (tail && tail.handed && !tail.crossing && !el.paused) fxCross(tail);
+            else if (!el.paused && !tail) fxRamp(fx.gain, 1, 0.12);
         }
     }
     function fxIdle() { if (fx && fx.timer) { clearInterval(fx.timer); fx.timer = 0; } }
@@ -1599,12 +1602,12 @@
         return fx.tailEl;
     }
     // the tail takes over the old song (where it is, or at a given place), then Emby moves on to the next
-    function fxHand(kind, at, sec) {
+    function fxHand(kind, at, sec, go) {
         fxIdle();
         var el = fx.el, url = el.currentSrc;
         if (!url || /^blob:|\.m3u8/i.test(url)) { fx.skip = url; return; }
         var t = fxTailEl(), a = t.el;
-        var tail = fx.tail = { el: a, gain: t.gain, kind: kind, sec: sec, handed: false, crossing: false, timer: 0, guard: 0, next: 0 };
+        var tail = fx.tail = { el: a, gain: t.gain, kind: kind, sec: sec, handed: false, crossing: false, timer: 0, guard: 0, next: 0, go: go || fxNextTrack };
         function mine() { return fx && fx.tail === tail; }
         a.muted = el.muted;
         a.volume = el.volume;
@@ -1612,7 +1615,7 @@
         fxRamp(t.gain, 0, 0);
         a.addEventListener('loadedmetadata', function () {
             if (!mine()) return;
-            var pos = Math.max(el.currentTime + 0.35, at || 0);
+            var pos = Math.max(el.currentTime + (kind === 'manual' ? 0.3 : 0.35), at || 0);
             if (el.paused || pos >= el.duration - 0.05) return fxGiveUp();
             a.addEventListener('seeked', function () {
                 if (!mine()) return;
@@ -1636,7 +1639,9 @@
             clearTimeout(tail.guard);
             fxRamp(t.gain, 1, 0.012);
             fxRamp(fx.gain, 0, 0.012);
-            try { pm.nextTrack(pm.getCurrentPlayer()); } catch (e) { fxEndTail(0.3); fxRamp(fx.gain, 1, 0.3); }
+            // nothing came in time: the old song back (a restart by "previous" is a seek, see fxEvent)
+            tail.guard = setTimeout(function () { if (mine() && !tail.crossing) { fxEndTail(0.4); fxRamp(fx.gain, 1, 0.4); } }, 6000);
+            try { tail.go(); } catch (e) { fxEndTail(0.3); fxRamp(fx.gain, 1, 0.3); }
         }, { once: true });
         a.addEventListener('error', function () { if (mine()) fxGiveUp(); }, { once: true });
         // nothing lined up in time: the song ends as it would have
@@ -1653,6 +1658,10 @@
         }
         if (tail.kind === 'cross') { rise = fall = Math.max(0.3, Math.min(tail.sec, left)); }
         else if (tail.kind === 'quiet') { rise = 0.3; fall = Math.max(0.12, Math.min(2.5, left)); }
+        else if (tail.kind === 'manual') {
+            if (FX.mode === 'gapless') { rise = 0.08; fall = 0.3; }
+            else rise = fall = Math.max(0.6, Math.min(2, FX.cross || 1));
+        }
         else { rise = 0.08; fall = Math.max(0.12, Math.min(3, left)); }
         fxCurve(fx.gain, true, rise);
         fxCurve(tail.gain, false, fall);
@@ -1675,9 +1684,49 @@
     function fxGiveUp() {
         var tail = fx && fx.tail;
         if (!tail || tail.handed) return;
-        fx.skip = fx.el.currentSrc;
+        if (tail.kind !== 'manual') fx.skip = fx.el.currentSrc;
         fxEndTail(0);
         fxRamp(fx.gain, 1, 0.05);
+        // a change by hand still happens, as Emby does it
+        if (tail.kind === 'manual') { try { tail.go(); } catch (e) { } }
+    }
+    // Emby's own "next" (fxPatchManager wraps the one everybody calls)
+    var fxOrig = {};
+    function fxNextTrack() { return (fxOrig.nextTrack || pm.nextTrack).call(pm, pm.getCurrentPlayer()); }
+    // A change by hand: the tail takes over the song where it is and Emby's change follows once it plays (a fraction of
+    // a second later), so the two cross instead of the old song stopping. As Emby does it when nothing plays here,
+    // with transitions off, during another transition or on a stream the tail can't follow.
+    function fxManual(go) {
+        var el = fx && fx.el;
+        if (!el || FX.mode === 'off' || fx.tail || el.paused || el.seeking || !isFinite(el.duration) || el.currentTime < 0.3 ||
+            el.duration - el.currentTime < 1 || !playingAudioItem() || /^blob:|\.m3u8/i.test(el.currentSrc || '')) return go();
+        return new Promise(function (resolve, reject) {
+            fxHand('manual', 0, 0, function () {
+                var r;
+                try { r = go(); } catch (e) { reject(e); return r; }
+                Promise.resolve(r).then(resolve, reject);
+                return r;
+            });
+        });
+    }
+    function fxPatchManager(m) {
+        if (!m || m.__albumtintFx) return;
+        m.__albumtintFx = true;
+        ['nextTrack', 'previousTrack', 'setCurrentPlaylistItem'].forEach(function (name) {
+            var orig = m[name];
+            if (typeof orig !== 'function') return;
+            fxOrig[name] = orig;
+            m[name] = function () { var self = this, args = arguments; return fxManual(function () { return orig.apply(self, args); }); };
+        });
+        var play = m.play;
+        if (typeof play === 'function') {
+            // only music for music: a video started over a song goes as Emby does it
+            m.play = function (options) {
+                var self = this, args = arguments, items = options && options.items;
+                if (!items || !items.length || !items.every(function (it) { return it.MediaType === 'Audio'; })) return play.apply(self, args);
+                return fxManual(function () { return play.apply(self, args); });
+            };
+        }
     }
     // Emby's audio player: pause, resume, stop and another song by hand go through the fades
     function fxPatch(player) {
@@ -1740,6 +1789,7 @@
             ['playbackstart', 'playbackstop', 'playerchange', 'trackchange'].forEach(function (name) { events.on(pm, name, update); });
             ['playbackstart', 'playerchange'].forEach(function (name) { events.on(pm, name, function () { fxPatch(pm.getCurrentPlayer()); }); });
             fxPatch(pm.getCurrentPlayer());
+            fxPatchManager(pm);
             update();
         }, function (e) { console.warn('[AlbumTint] playback hook unavailable', e); });
     }
