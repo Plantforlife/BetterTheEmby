@@ -15,7 +15,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 > Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
 
-## Status in 1.4.1
+## Status in 1.0.4.1
 
 | Part | Status |
 |---|---|
