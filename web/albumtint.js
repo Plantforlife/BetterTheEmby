@@ -1343,8 +1343,11 @@
     // ---------- the player's moving background ----------
     // On the music player the cover's colours flow slowly into each other, like light under water (NetEase Cloud
     // Music's player does the like): five colour fields taken from the cover drift on slow paths through a gently
-    // warped plane. WebGL on a canvas a third of the window's size that the browser scales up (nothing in it is
-    // sharp), about 30 frames a second and only while the player shows; one still frame with reduced motion. When the
+    // warped plane. WebGL on a canvas of up to 1.6 million pixels (the screen's own on a smaller screen, about half of them on a large
+    // high-DPI one; nothing in it is sharp), about 30 frames a second and only while the player shows; one still frame
+    // with reduced motion. Every pixel gets a triangular dither of about 1.5 8-bit steps that changes with each frame,
+    // so the dark gradients have no bands (at a third of the window's size, as at first, the scaling smoothed the
+    // dither away and they showed). When the
     // cover changes, the new cover's colours spread from where the cover is: a soft rippling front with a faint light
     // along it passes over the screen in 2.6 s (both palettes go through the same fields, so the shapes stay put and
     // only the colours change). Without WebGL the cover's gradient under it stays.
@@ -1369,8 +1372,9 @@
         'col=mix(cn,co,smoothstep(fr-.45,fr+.05,r));',
         'col+=.06*(cn+.1)*exp(-(r-fr)*(r-fr)/.02)*sin(3.14159*w);}',
         'col*=1.-.3*distance(uv,vec2(.5,.6));',
-        // a little noise against banding in the dark gradients
-        'col+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;',
+        // triangular dither of about 1.5 8-bit steps, new every frame, against bands in the dark gradients
+        'vec2 g=gl_FragCoord.xy+fract(t*7.13)*vec2(97.,57.);',
+        'col+=(fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453)+fract(sin(dot(g,vec2(39.3468,11.1353)))*24634.6345)-1.)*1.5/255.;',
         'gl_FragColor=vec4(col,1.);}'
     ].join('\n');
     var flow = null, flowToken = 0, flowUrl = null;
@@ -1425,7 +1429,8 @@
         f.last = now;
         f.clock += dt;
         if (waving) f.wave = Math.min(1, (now - f.waveAt) / FLOW_WAVE_MS);
-        var gl = f.gl, w = Math.max(64, Math.round(innerWidth / 3)), h = Math.max(48, Math.round(innerHeight / 3));
+        var dpr = window.devicePixelRatio || 1, dw = innerWidth * dpr, dh = innerHeight * dpr, k = Math.min(1, Math.sqrt(1.6e6 / Math.max(1, dw * dh)));
+        var gl = f.gl, w = Math.max(64, Math.round(dw * k)), h = Math.max(48, Math.round(dh * k));
         if (f.cv.width !== w || f.cv.height !== h) { f.cv.width = w; f.cv.height = h; gl.viewport(0, 0, w, h); }
         gl.uniform2f(f.ures, w, h);
         gl.uniform1f(f.ut, f.clock);
