@@ -18,6 +18,9 @@
         '#albumtint-bg{position:fixed;inset:0;pointer-events:none;contain:strict}',
         '#albumtint-bg>div{position:absolute;inset:0;opacity:0;transition:opacity ' + FADE_MS + 'ms ease;will-change:opacity}',
         '#albumtint-bg>div.albumtint-on{opacity:1}',
+        // the player's moving background (flowFrame), over the cover's gradient
+        '#albumtint-flow{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity ' + FADE_MS + 'ms ease}',
+        'html.albumtint-osd #albumtint-flow.albumtint-on{opacity:1}',
         // the theme's flat background sits under our layer; header/footer/drawer get see-through tints
         'html.albumtint-page .backgroundContainer{background:transparent!important}',
         // Hide inherited artist art as soon as the album is known, including while its palette is loading.
@@ -187,9 +190,10 @@
         clusters.sort(function (a, b) { return b.score - a.score; });
 
         var picked = [];
-        for (var x = 0; x < clusters.length && picked.length < 3; x++) {
+        for (var x = 0; x < clusters.length && picked.length < 5; x++) {
             var c = clusters[x];
-            if (c.n / total < 0.015) continue;
+            // the fourth and fifth (only for the moving background) have to cover more of the cover
+            if (c.n / total < (picked.length < 3 ? 0.015 : 0.04)) continue;
             var distinct = picked.every(function (p) {
                 return hueDist(p.hsl.h, c.hsl.h) > 22 || Math.abs(p.hsl.l - c.hsl.l) > 0.22 || Math.abs(p.hsl.s - c.hsl.s) > 0.35;
             });
@@ -211,7 +215,7 @@
         var third = deep(colors[2], 0.10, 0.14, 0.65);
         var glow = { h: main.h, s: main.s, l: clamp(main.l + 0.09, 0, 0.42) };
         var floor = { h: main.h, s: main.s * 0.8, l: clamp(main.l * 0.45, 0.04, 0.12) };
-        var vivid = colors.slice().sort(function (a, b) { return b.s - a.s; })[0];
+        var vivid = colors.slice(0, 3).sort(function (a, b) { return b.s - a.s; })[0];
         var accent = vivid.s < 0.15 ? { h: 0, s: 0, l: 0.85 } : { h: vivid.h, s: clamp(vivid.s, 0.45, 0.85), l: 0.72 };
         return {
             main: main,
@@ -225,8 +229,29 @@
             glow: colors[0].s < 0.12 ? (colors[0].l > 0.75 ? 'rgba(255,255,255,.11)' : 'rgba(255,255,255,.17)') : hsl({ h: colors[0].h, s: clamp(colors[0].s, 0.35, 0.7), l: 0.78 }, 0.26),
             glowSoft: colors[0].s < 0.12 ? (colors[0].l > 0.75 ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.08)') : hsl({ h: colors[0].h, s: clamp(colors[0].s, 0.35, 0.7), l: 0.72 }, 0.12),
             lyricGlow: colors[0].s < 0.12 ? 'rgba(255,255,255,.3)' : hsl({ h: colors[0].h, s: clamp(colors[0].s, 0.45, 0.7), l: 0.85 }, 0.45),
+            flow: flowPalette(colors),
             accent: hsl(accent)
         };
+    }
+
+    function hslToRgb(c) {
+        var h = c.h / 360, s = c.s, l = c.l;
+        if (!s) return [l, l, l];
+        var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+        function f(t) { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }
+        return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
+    }
+    // the player's moving background: five of the cover's colours, deep enough for white text (missing ones repeat
+    // the first ones a little lighter or darker)
+    function flowPalette(colors) {
+        var out = [];
+        for (var i = 0; i < 5; i++) {
+            var c = colors[i] || colors[i % colors.length], extra = !colors[i];
+            var s = c.s < 0.08 ? c.s : clamp(c.s * 0.85 + 0.08, 0, 0.62);
+            var l = clamp(0.13 + c.l * 0.24 + (extra ? (i % 2 ? -0.06 : 0.05) : 0), 0.08, 0.36);
+            out.push(hslToRgb({ h: c.h, s: s, l: l }));
+        }
+        return out;
     }
 
     // ---------- image loading (cached per URL) ----------
@@ -941,7 +966,7 @@
         var r = routeInfo(), token = ++routeToken;
         var osd = /^(nowplaying|videoosd|queue)/.test(r.path) && !!playing;
         setOsd(osd);
-        if (osd) { setPage(playingUrl); setupPhonePlayer(playing); return; }
+        if (osd) { setPage(playingUrl); flowCover(playingUrl); setupPhonePlayer(playing); return; }
         if (r.path.indexOf('item') === 0 && r.id) {
             getItem(r.id).then(function (item) {
                 if (token !== routeToken) return;
@@ -971,6 +996,7 @@
     }
     function setOsd(on) {
         root.classList.toggle('albumtint-osd', on);
+        flowShow(on);
         if (!on) cancelPanelMotion();
     }
     function panelPose(node) {
@@ -1269,6 +1295,366 @@
         try { return localStorage.getItem(DISABLED_KEY) === '1'; } catch (e) { return false; }
     }
 
+    // ---------- the player's moving background ----------
+    // On the music player the cover's colours flow slowly into each other, like light under water (NetEase Cloud
+    // Music's player does the like): five colour fields taken from the cover drift on slow paths through a gently
+    // warped plane. WebGL on a canvas a third of the window's size that the browser scales up (nothing in it is
+    // sharp), about 30 frames a second and only while the player shows; one still frame with reduced motion. A new
+    // cover's colours take over within a second or two. Without WebGL the cover's gradient under it stays.
+    var FLOW_FS = [
+        '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
+        'uniform vec2 res;uniform float t;uniform vec3 c[5];',
+        'void main(){',
+        'vec2 uv=gl_FragCoord.xy/res;float a=res.x/res.y;vec2 p=vec2(uv.x*a,uv.y);',
+        'p+=.14*vec2(sin(p.y*2.1+t*.23),cos(p.x*1.7-t*.19));',
+        'p+=.05*vec2(sin(p.y*4.3-t*.31+1.7),cos(p.x*3.9+t*.27+.4));',
+        'vec3 col=vec3(0.);float ws=0.;',
+        'for(int i=0;i<5;i++){float f=float(i);',
+        'vec2 q=vec2(a*(.5+.48*sin(t*(.07+.018*f)+f*1.9)),.5+.48*cos(t*(.06+.015*f)+f*2.6));',
+        'float d=distance(p,q);float w=exp(-d*d*3.);col+=c[i]*w;ws+=w;}',
+        'col/=max(ws,1e-4);',
+        'col*=1.-.3*distance(uv,vec2(.5,.6));',
+        // a little noise against banding in the dark gradients
+        'col+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;',
+        'gl_FragColor=vec4(col,1.);}'
+    ].join('\n');
+    var flow = null, flowToken = 0, flowUrl = null;
+    function flowInit() {
+        if (flow !== null) return flow;
+        if (!ensureDom()) return false;
+        flow = false;
+        var cv = document.createElement('canvas'), gl = null;
+        try { gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' }); } catch (e) { }
+        if (!gl) return flow;
+        function shader(type, src) {
+            var s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+        }
+        var vs = shader(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'), fs = shader(gl.FRAGMENT_SHADER, FLOW_FS);
+        if (!vs || !fs) return flow;
+        var prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return flow;
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        // one triangle that covers the screen
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        var at = gl.getAttribLocation(prog, 'p');
+        gl.enableVertexAttribArray(at);
+        gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+        cv.id = 'albumtint-flow';
+        cv.setAttribute('aria-hidden', 'true');
+        cv.addEventListener('webglcontextlost', function () { if (flow) cancelAnimationFrame(flow.frame); cv.remove(); flow = false; });
+        flow = {
+            cv: cv, gl: gl, res: gl.getUniformLocation(prog, 'res'), t: gl.getUniformLocation(prog, 't'), c: gl.getUniformLocation(prog, 'c'),
+            cur: null, tgt: null, on: false, frame: 0, last: 0, clock: 60 + Math.random() * 300
+        };
+        return flow;
+    }
+    function flowAttach() {
+        if (flow && !flow.cv.isConnected && ensureDom()) document.getElementById('albumtint-bg').appendChild(flow.cv);
+    }
+    function flowFrame(now) {
+        var f = flow;
+        if (!f || !f.on) { if (f) f.frame = 0; return; }
+        f.frame = reduceMotion ? 0 : requestAnimationFrame(flowFrame);
+        if (f.last && now - f.last < 30) return;
+        var dt = f.last ? Math.min(0.1, (now - f.last) / 1000) : 0;
+        f.last = now;
+        f.clock += dt;
+        var gl = f.gl, w = Math.max(64, Math.round(innerWidth / 3)), h = Math.max(48, Math.round(innerHeight / 3));
+        if (f.cv.width !== w || f.cv.height !== h) { f.cv.width = w; f.cv.height = h; gl.viewport(0, 0, w, h); }
+        var k = reduceMotion ? 1 : Math.min(1, dt * 1.5);
+        for (var i = 0; i < 15; i++) f.cur[i] += (f.tgt[i] - f.cur[i]) * k;
+        gl.uniform2f(f.res, w, h);
+        gl.uniform1f(f.t, f.clock);
+        gl.uniform3fv(f.c, f.cur);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function flowShow(on) {
+        if (!flow) return;
+        flow.on = on;
+        flow.cv.classList.toggle('albumtint-on', on && !!flow.tgt);
+        if (!on) { cancelAnimationFrame(flow.frame); flow.frame = 0; }
+        else if (flow.tgt && !flow.frame) { flowAttach(); flow.last = 0; flow.frame = requestAnimationFrame(flowFrame); }
+    }
+    function flowCover(url) {
+        if (url === flowUrl) return;
+        flowUrl = url;
+        var token = ++flowToken;
+        if (!url) return;
+        schemeFor(url).then(function (s) {
+            if (token !== flowToken) return;
+            if (!flowInit()) { if (flow === null) flowUrl = null; return; }
+            var tgt = new Float32Array(15);
+            s.flow.forEach(function (c, i) { tgt.set(c, i * 3); });
+            if (!flow.cur) flow.cur = tgt.slice();
+            flow.tgt = tgt;
+            flowAttach();
+            flowShow(root.classList.contains('albumtint-osd'));
+        }, function () { if (token === flowToken) flowUrl = null; });
+    }
+
+    // ---------- music: fades and transitions between songs ----------
+    // Emby's web player plays music through one <audio> element and starts, stops and changes songs abruptly. With
+    // the setting on (EnableAudioFades), that element is routed through Web Audio and only a gain node after it
+    // changes, never the element's volume (Emby shows and keeps that): a song fades in when it starts or resumes,
+    // out when it is paused, stopped or changed by hand, and a seek dips for a moment.
+    // Between songs (CrossfadeSeconds) a second element, the tail, goes on with the end of the old song, from the
+    // same file and lined up with it, while Emby already moves on to the next; the two then cross with equal-power
+    // curves (one's sine against the other's cosine, so the sum stays as loud). When that starts is decided on the
+    // device from the old song's level (an analyser on its output, the player's volume taken out): an end that fades
+    // out or falls silent starts a short transition once the level has stayed below -42 dB for 1.2 s in the song's
+    // last tenth (at most 12 s), which skips the silence; otherwise the transition starts the setting's seconds
+    // before the end. The next track of the same album only gets the first kind (an album whose tracks run into each
+    // other keeps its seams). Nothing with repeat one, before 90% of a song (so it still counts as played), for songs
+    // under 30 s, or for streams the tail can't seek to the same place (HLS, transcoding).
+    // Desktop browsers only: iOS Safari and Android's browsers may stop Web Audio in the background. Not in Emby's
+    // apps, not for audio from another origin (Web Audio would only get silence), and not before the page has been
+    // used (an AudioContext that isn't allowed to run would silence the song).
+    var FX = (function () {
+        var s = window.BetterTheEmbySettings || {}, x = s.crossfadeSeconds == null ? 6 : Number(s.crossfadeSeconds);
+        return { on: s.audioFades !== false, cross: isFinite(x) ? Math.max(0, Math.min(12, x)) : 6 };
+    })();
+    var FX_MOBILE = /Android|iP(hone|ad|od)|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    var fxCtx = null, fx = null;
+    function fxRoute(el) {
+        if (fx) return fx.el === el;
+        if (!FX.on || FX_MOBILE || window.NativeShell) return false;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return false;
+        try {
+            if (new URL(el.currentSrc || el.src, location.href).origin !== location.origin) return false;
+            fxCtx = fxCtx || new AC({ latencyHint: 'playback' });
+            if (fxCtx.state !== 'running') { fxCtx.resume().catch(function () { }); return false; }
+            var src = fxCtx.createMediaElementSource(el), an = fxCtx.createAnalyser(), gain = fxCtx.createGain();
+            an.fftSize = 2048;
+            src.connect(an);
+            an.connect(gain);
+            gain.connect(fxCtx.destination);
+            fx = { el: el, gain: gain, an: an, buf: new Float32Array(an.fftSize), timer: 0, pend: 0, quiet: 0, skip: null, tail: null, tailEl: null };
+            return true;
+        } catch (e) {
+            console.warn('[AlbumTint] music fades unavailable', e);
+            FX.on = false;
+            return false;
+        }
+    }
+    // Where a gain is now, from what was scheduled on it (cancelAndHoldAtTime holds a wrong value in Chromium once a
+    // ramp or curve has long ended, and Firefox's value doesn't follow automation)
+    function fxNow(g) {
+        var a = g.__fx, t = fxCtx.currentTime;
+        if (!a) return g.gain.value;
+        if (t <= a.t0) return a.from;
+        if (t >= a.t1) return a.to;
+        var x = (t - a.t0) / (a.t1 - a.t0);
+        return a.curve ? (a.curve > 0 ? Math.sin(x * Math.PI / 2) : Math.cos(x * Math.PI / 2)) : a.from + (a.to - a.from) * x;
+    }
+    function fxRamp(g, to, sec) {
+        var p = g.gain, t = fxCtx.currentTime, v = fxNow(g);
+        p.cancelScheduledValues(t);
+        if (sec > 0) {
+            p.setValueAtTime(v, t);
+            p.linearRampToValueAtTime(to, t + sec);
+            g.__fx = { from: v, to: to, t0: t, t1: t + sec };
+        } else {
+            p.setValueAtTime(to, t);
+            g.__fx = { from: to, to: to, t0: t, t1: t };
+        }
+    }
+    // equal power: one song's sine against the other's cosine
+    function fxCurve(g, rise, sec) {
+        var n = 64, v = new Float32Array(n), p = g.gain, now = fxCtx.currentTime, t0 = now + 0.01;
+        for (var i = 0; i < n; i++) { var x = i / (n - 1) * Math.PI / 2; v[i] = rise ? Math.sin(x) : Math.cos(x); }
+        var from = fxNow(g);
+        p.cancelScheduledValues(now);
+        p.setValueAtTime(from, now);
+        p.setValueCurveAtTime(v, t0, sec);
+        g.__fx = { from: rise ? 0 : 1, to: rise ? 1 : 0, t0: t0, t1: t0 + sec, curve: rise ? 1 : -1 };
+    }
+    function fxEvent(e) {
+        var el = e.target;
+        if (!el || !el.classList || !el.classList.contains('mediaPlayerAudio')) return;
+        if (e.type === 'timeupdate') { if (fx && fx.el === el) fxTick(); return; }
+        if (!fxRoute(el)) return;
+        var tail = fx.tail;
+        if (e.type === 'loadstart') {
+            // a new song: silent until it plays (during a transition the tail goes on meanwhile)
+            if (tail && !tail.handed) fxEndTail(0);
+            fxIdle();
+            fx.quiet = 0;
+            fxRamp(fx.gain, 0, 0);
+        } else if (e.type === 'playing') {
+            if (tail && tail.handed && !tail.crossing) fxCross(tail);
+            else if (!tail) fxRamp(fx.gain, 1, 0.35);
+        } else if (e.type === 'seeking') {
+            if (!el.paused && !tail) fxRamp(fx.gain, 0, 0.03);
+        } else if (e.type === 'seeked') {
+            if (!el.paused && !tail) fxRamp(fx.gain, 1, 0.12);
+        }
+    }
+    function fxIdle() { if (fx && fx.timer) { clearInterval(fx.timer); fx.timer = 0; } }
+    function fxTick() {
+        var el = fx.el, d = el.duration, left = d - el.currentTime, now = Date.now();
+        if (!FX.cross || fx.tail || el.paused || el.seeking || !isFinite(d) || d < 30 || left > 16 || left < 1.2 || fx.skip === el.currentSrc) return fxIdle();
+        if (!fx.timer) fx.timer = setInterval(fxTick, 100);
+        var next = fxNext(), cross = Math.min(FX.cross, d * 0.08 - 0.8);
+        if (!next || cross < 1.5) return;
+        // the old song's level over the last 40 ms or so, without the player's volume
+        fx.an.getFloatTimeDomainData(fx.buf);
+        for (var i = 0, sum = 0; i < fx.buf.length; i++) sum += fx.buf[i] * fx.buf[i];
+        var db = 10 * Math.log10(sum / fx.buf.length + 1e-10) - 20 * Math.log10(Math.max(el.volume, 0.01));
+        fx.quiet = db < -42 && !el.muted ? fx.quiet || now : 0;
+        if (fx.quiet && now - fx.quiet >= 1200 && left < Math.min(12, d * 0.1)) fxHand(Math.min(cross, 2.5));
+        else if (!next.album && left <= cross + 0.8) fxHand(cross);
+    }
+    function fxNext() {
+        var q = pm && pm._playQueueManager, cur = playingAudioItem(), info;
+        try {
+            if (!cur || !q || !q.getNextItemInfo || pm.getRepeatMode() === 'RepeatOne') return null;
+            info = q.getNextItemInfo();
+        } catch (e) { return null; }
+        var next = info && info.item;
+        if (!next || next.Id === cur.Id || (next.MediaType && next.MediaType !== 'Audio')) return null;
+        return {
+            item: next,
+            album: !!next.AlbumId && next.AlbumId === cur.AlbumId && (next.ParentIndexNumber || 1) === (cur.ParentIndexNumber || 1) &&
+                next.IndexNumber === (cur.IndexNumber || 0) + 1
+        };
+    }
+    function fxTailEl() {
+        if (!fx.tailEl) {
+            var a = document.createElement('audio'), g = fxCtx.createGain();
+            fxCtx.createMediaElementSource(a).connect(g);
+            g.connect(fxCtx.destination);
+            // the tail ran out before the next song came: nothing left to cross with
+            a.addEventListener('ended', function () { if (fx.tail && fx.tail.el === a) fxEndTail(0); });
+            fx.tailEl = { el: a, gain: g };
+        }
+        return fx.tailEl;
+    }
+    // the tail takes over the old song where it is, then Emby moves on to the next
+    function fxHand(sec) {
+        fxIdle();
+        var el = fx.el, url = el.currentSrc;
+        if (!url || /^blob:|\.m3u8/i.test(url)) { fx.skip = url; return; }
+        var t = fxTailEl(), a = t.el, tail = fx.tail = { el: a, gain: t.gain, sec: sec, handed: false, crossing: false, timer: 0, guard: 0 };
+        function mine() { return fx && fx.tail === tail; }
+        a.muted = el.muted;
+        a.volume = el.volume;
+        a.playbackRate = el.playbackRate || 1;
+        fxRamp(t.gain, 0, 0);
+        a.addEventListener('loadedmetadata', function () {
+            if (!mine()) return;
+            var at = el.currentTime + 0.4;
+            if (el.paused || at >= el.duration - 0.5) return fxGiveUp();
+            a.addEventListener('seeked', function () {
+                if (!mine()) return;
+                // a stream that can't seek (transcoding) lands somewhere else
+                if (Math.abs(a.currentTime - at) > 0.25 || el.paused) return fxGiveUp();
+                var wait = (at - el.currentTime) / (el.playbackRate || 1) * 1000 - 15;
+                if (wait < -120) return fxGiveUp();
+                tail.timer = setTimeout(function () {
+                    if (!mine()) return;
+                    if (el.paused) return fxGiveUp();
+                    a.play().catch(function () { if (mine()) fxGiveUp(); });
+                }, Math.max(0, wait));
+            }, { once: true });
+            a.currentTime = at;
+        }, { once: true });
+        a.addEventListener('playing', function () {
+            if (!mine() || tail.handed) return;
+            // over to the tail; the next song fades in against it once it plays (fxEvent)
+            tail.handed = true;
+            tail.next = Date.now();
+            clearTimeout(tail.guard);
+            fxRamp(t.gain, 1, 0.012);
+            fxRamp(fx.gain, 0, 0.012);
+            try { pm.nextTrack(pm.getCurrentPlayer()); } catch (e) { fxEndTail(0.3); fxRamp(fx.gain, 1, 0.3); }
+        }, { once: true });
+        a.addEventListener('error', function () { if (mine()) fxGiveUp(); }, { once: true });
+        // nothing lined up in time: the song ends as it would have
+        tail.guard = setTimeout(function () { if (mine() && !tail.handed) fxGiveUp(); }, 5000);
+        a.preload = 'auto';
+        a.src = url;
+    }
+    function fxCross(tail) {
+        tail.crossing = true;
+        fxCurve(fx.gain, true, tail.sec);
+        fxCurve(tail.gain, false, tail.sec);
+        tail.timer = setTimeout(function () { if (fx && fx.tail === tail) fxEndTail(0); }, tail.sec * 1000 + 60);
+    }
+    function fxEndTail(sec) {
+        var tail = fx && fx.tail;
+        if (!tail) return;
+        fx.tail = null;
+        clearTimeout(tail.timer);
+        clearTimeout(tail.guard);
+        fxRamp(tail.gain, 0, sec || 0);
+        setTimeout(function () {
+            if (fx && fx.tail && fx.tail.el === tail.el) return; // already lined up again
+            tail.el.pause();
+            tail.el.removeAttribute('src');
+            tail.el.load();
+        }, (sec || 0) * 1000 + 30);
+    }
+    function fxGiveUp() {
+        var tail = fx && fx.tail;
+        if (!tail || tail.handed) return;
+        fx.skip = fx.el.currentSrc;
+        fxEndTail(0);
+        fxRamp(fx.gain, 1, 0.05);
+    }
+    // Emby's audio player: pause, resume, stop and another song by hand go through the fades
+    function fxPatch(player) {
+        if (!player || player.id !== 'htmlaudioplayer' || player.__albumtintFx) return;
+        player.__albumtintFx = true;
+        var play = player.play, pause = player.pause, unpause = player.unpause, stop = player.stop;
+        function live(self) { var el = self._mediaElement; return fx && el && fx.el === el && !el.paused ? el : null; }
+        function later(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+        player.play = function () {
+            var self = this, args = arguments, tail = fx && fx.tail;
+            // a transition's own next song goes straight on
+            if (tail && tail.handed && !tail.crossing) return play.apply(self, args);
+            if (tail) fxEndTail(tail.crossing ? 0.3 : 0);
+            var el = live(self);
+            if (!el || el.currentTime < 0.3) return play.apply(self, args);
+            fxRamp(fx.gain, 0, 0.15);
+            return later(160).then(function () { return play.apply(self, args); });
+        };
+        player.pause = function () {
+            var self = this, args = arguments;
+            if (!live(self)) return pause.apply(self, args);
+            fxEndTail(0.15);
+            fxRamp(fx.gain, 0, 0.22);
+            clearTimeout(fx.pend);
+            fx.pend = setTimeout(function () { fx.pend = 0; pause.apply(self, args); }, 230);
+        };
+        player.unpause = function () {
+            var el = this._mediaElement;
+            if (fx && fx.el === el) {
+                // pressed again while it fades out: it comes back without having stopped
+                if (fx.pend) { clearTimeout(fx.pend); fx.pend = 0; fxRamp(fx.gain, 1, 0.2); return; }
+                if (el.paused) fxRamp(fx.gain, 0, 0);
+            }
+            return unpause.apply(this, arguments);
+        };
+        player.stop = function () {
+            var self = this, args = arguments, tail = fx && fx.tail;
+            if (fx && fx.pend) { clearTimeout(fx.pend); fx.pend = 0; }
+            // Emby stops the old song on its way to the next one: the tail goes on with it
+            if (tail && tail.handed && !tail.crossing && Date.now() - tail.next < 4000) return stop.apply(self, args);
+            if (!live(self)) { fxEndTail(0); return stop.apply(self, args); }
+            fxEndTail(0.2);
+            fxRamp(fx.gain, 0, 0.3);
+            return later(310).then(function () { return stop.apply(self, args); });
+        };
+    }
+
     function hookPlayback(attempt) {
         // Emby's own startup has to finish first: the AMD loader exists a moment before app.js has set up the
         // modules, and requiring playbackManager in that gap loads it half-configured so the app never starts
@@ -1282,6 +1668,8 @@
             pm = p && p.default ? p.default : p;
             events = ev && ev.default ? ev.default : ev;
             ['playbackstart', 'playbackstop', 'playerchange', 'trackchange'].forEach(function (name) { events.on(pm, name, update); });
+            ['playbackstart', 'playerchange'].forEach(function (name) { events.on(pm, name, function () { fxPatch(pm.getCurrentPlayer()); }); });
+            fxPatch(pm.getCurrentPlayer());
             update();
         }, function (e) { console.warn('[AlbumTint] playback hook unavailable', e); });
     }
@@ -1313,6 +1701,7 @@
         document.addEventListener('viewshow', onViewShow, true);
         document.addEventListener('viewbeforeshow', onViewBeforeShow, true);
         document.addEventListener('pointerdown', onPointerDown, true);
+        ['loadstart', 'playing', 'seeking', 'seeked', 'timeupdate'].forEach(function (name) { document.addEventListener(name, fxEvent, true); });
         window.addEventListener('hashchange', update);
         window.addEventListener('popstate', update);
         hookPlayback();
@@ -1323,7 +1712,12 @@
         refresh: update,
         disable: function () { try { localStorage.setItem(DISABLED_KEY, '1'); } catch (e) { } update(); },
         enable: function () { try { localStorage.removeItem(DISABLED_KEY); } catch (e) { } update(); },
-        _schemeFor: schemeFor
+        _schemeFor: schemeFor,
+        // for checks: where the music fades and transitions are
+        _audio: function () {
+            return fx && { gain: fx.gain.gain.value, tail: !!fx.tail, handed: !!(fx.tail && fx.tail.handed), crossing: !!(fx.tail && fx.tail.crossing),
+                tailGain: fx.tailEl ? fx.tailEl.gain.gain.value : null, cross: FX.cross };
+        }
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

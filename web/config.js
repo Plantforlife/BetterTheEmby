@@ -13,7 +13,10 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         modernUI: 'Modern UI',
         modernUIDesc: 'Banners, art behind pages, detail backdrops, motion, glass header.',
         albumTint: 'Album colours and lyrics',
-        albumTintDesc: 'The player takes the cover\'s colours; Apple-Music-style lyrics.',
+        albumTintDesc: 'The player takes its colours from the cover, on a background that flows slowly, with lyrics in the style of Apple Music.',
+        audioFades: 'Music fades and smart transitions',
+        audioFadesDesc: 'In desktop browsers songs fade in and out when they start, pause, stop and seek, and cross into the next song; an end that fades out or falls silent hands over early, and the next track of the same album does not cross.',
+        crossfadeSeconds: 'Transition between songs (seconds, 0 for none)',
         phoneLayout: 'Phone layout',
         phoneLayoutDesc: 'On: phones get the plugin\'s phone pages, after Emby\'s iOS app (still being worked on). Off: phones show Emby\'s own pages, with only the plugin\'s functions there (external player, Open in, pinyin search).',
         webCache: 'Web client cache',
@@ -115,6 +118,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                 view.querySelector('#folderTabs').value = config.FolderTabs || '';
                 view.querySelector('#externalPlayerPackage').value = config.ExternalPlayerPackage == null ? 'xyz.mpv.rex' : config.ExternalPlayerPackage;
                 view.querySelector('#netEaseSpacing').value = config.NetEaseSpacingMs || 1500;
+                view.querySelector('#crossfadeSeconds').value = config.CrossfadeSeconds == null ? 6 : config.CrossfadeSeconds;
                 view.querySelector('#netEaseCookie').value = config.NetEaseCookie || '';
                 loading.hide();
             });
@@ -136,6 +140,8 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                 config.FolderTabs = folderTabs.trim();
                 config.ExternalPlayerPackage = form.querySelector('#externalPlayerPackage').value.trim();
                 config.NetEaseSpacingMs = parseInt(form.querySelector('#netEaseSpacing').value, 10) || 1500;
+                var crossfade = parseInt(form.querySelector('#crossfadeSeconds').value, 10);
+                config.CrossfadeSeconds = isNaN(crossfade) ? 6 : Math.max(0, Math.min(12, crossfade));
                 config.NetEaseCookie = form.querySelector('#netEaseCookie').value.trim();
                 ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);

@@ -19,7 +19,14 @@
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" data-key="EnableAlbumTint" /><span data-i18n="albumTint">专辑配色与歌词</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="albumTintDesc">播放器随封面取色，Apple Music 式歌词。</div>
+                    <div class="fieldDescription checkboxFieldDescription" data-i18n="albumTintDesc">播放器随封面取色，背景缓缓流动，Apple Music 式歌词。</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableAudioFades" /><span data-i18n="audioFades">音乐淡入淡出与智能过渡</span></label>
+                    <div class="fieldDescription checkboxFieldDescription" data-i18n="audioFadesDesc">电脑浏览器里，歌曲开始、暂停、停止和拖动进度时淡入淡出；两首歌交叉过渡，片尾渐弱或静音时提前接上下一首，同一张专辑里接着播的歌不交叉。</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" id="crossfadeSeconds" min="0" max="12" step="1" label="歌曲间过渡（秒，0 为不过渡）" data-i18n-label="crossfadeSeconds" />
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" data-key="EnablePhoneLayout" /><span data-i18n="phoneLayout">手机布局</span></label>

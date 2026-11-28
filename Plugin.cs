@@ -17,6 +17,12 @@ namespace BetterTheEmby
         /// <summary>Album colours, covers and lyrics in the music player.</summary>
         public bool EnableAlbumTint { get; set; } = true;
 
+        /// <summary>Music in desktop browsers: songs fade in and out (start, pause, stop, seek) and cross into the next.</summary>
+        public bool EnableAudioFades { get; set; } = true;
+
+        /// <summary>Seconds over which one song crosses into the next, 0 for none (needs <see cref="EnableAudioFades"/>).</summary>
+        public int CrossfadeSeconds { get; set; } = 6;
+
         /// <summary>Phones: the plugin's phone layout. Off: a phone keeps Emby's own pages, with only the plugin's functions.</summary>
         public bool EnablePhoneLayout { get; set; } = false;
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (1.0.3.38 on the test server)
+
+- Music player: the background flows. Five colours from the cover drift slowly into each other (WebGL, a third of the window's size, about 30 frames a second, only while the player shows; still with reduced motion).
+- Music in desktop browsers: songs fade in and out when they start, pause, stop, change by hand or seek, and one song crosses into the next with equal-power curves. When that starts is decided on the device from the old song's level: an end that fades out or falls silent hands over early with a short transition; otherwise the transition takes the last seconds. The next track of the same album does not cross. New settings **Music fades and smart transitions** (on) and **Transition between songs** (6 seconds; 0 for none).
+
 ## 1.0.3 — 2026-11-28
 
 A public release on top of 1.0.2.1. The phone layout is still a work in progress, and it is off by default.
