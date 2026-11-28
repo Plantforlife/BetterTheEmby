@@ -15,7 +15,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 > Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
 
-## Status in 1.0.4
+## Status in 1.4.1
 
 | Part | Status |
 |---|---|
@@ -96,9 +96,9 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 | Music | Albums · **Artists** (in development) |
 | Music libraries you list in *Folder tabs* | one tab per folder, plus an optional "all" tab |
 
-- **Series** (in development in 1.0.4): built from Emby collections. Put the shows and films of one franchise into a collection and they appear in release order, with cover, years, genres and overview. The cover transitions into collection details and back like a normal card.
-- **Artists** (in development in 1.0.4): one row per artist: photo, name, album count and genres, biography, and albums.
-- **Artist pages** (in development in 1.0.4): photo, a blurred tint and an *About* card with the full biography. An artist without a biography is looked up when an administrator opens the page.
+- **Series** (in development): built from Emby collections. Put the shows and films of one franchise into a collection and they appear in release order, with cover, years, genres and overview. The cover transitions into collection details and back like a normal card.
+- **Artists** (in development): one row per artist: photo, name, album count and genres, biography, and albums.
+- **Artist pages** (in development): photo, a blurred tint and an *About* card with the full biography. An artist without a biography is looked up when an administrator opens the page.
 - **Folder tabs**: for a music library organised in folders (soundtracks by game version, by region…). Each tab shows one folder's albums in folder order (numbers by value, Chinese by pinyin), as wide tiles with their first tracks. An optional title prefix is also omitted in that library's home album rows. See [the format](docs/TECHNICAL.md#folder-tabs).
 - **A–Z index**: the letter bar beside a library grid shows pinyin initials A–Z instead of Chinese characters, and every letter is there (Emby lists at most 27 characters).
 - **Short version names**: a detail page's *Version* picker shows what comes after the first " - " of each name, so `天气之子 - 4K BluRay-Remux … - Xcat` reads `4K BluRay-Remux … - Xcat`: the title in front is already the page's heading.
@@ -119,7 +119,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 ### Phones
 
-> **In development in 1.0.4, and off by default.** Phones keep Emby's own pages, with the external player, Open in and pinyin search still working. **Phone layout** on the settings page turns on the layout below, which is usable but unfinished.
+> **In development and off by default.** Phones keep Emby's own pages, with the external player, Open in and pinyin search still working. **Phone layout** on the settings page turns on the layout below, which is usable but unfinished.
 
 - After Emby's iOS app: pages that run on under Safari's status bar and toolbar, a fixed header with search on the right that gets a band once the page scrolls (no tab bar), compact rows with a blue 更多, and details drawn as a layer at the top of the page: artwork behind the header fading into a page tinted from it, the centred logo, facts, a blue 继续 16:04 / 播放 pill and small round buttons.
 - On a show, the episode row picks what Play plays: the selected episode's name, date and outline follow, and the pill switches between 继续 and 播放.
