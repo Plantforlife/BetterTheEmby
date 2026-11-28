@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Fixed home and library Suggestions banners and page backgrounds reusing content from a previous Emby account. Spotlight favorites and search caches are also scoped to the server and account.
 - The README and the changelog are in Chinese first, with the English in `README.en.md` and `CHANGELOG.en.md`. The README has more and sharper screenshots from a real library: the home page's rows, further down the details, the pickers, a season's episodes, the kinds of libraries, folder tabs, search suggestions, the queue, the docked player bar and the settings page.
 
 ## 1.0.4 — 2026-11-28

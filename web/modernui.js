@@ -53,6 +53,12 @@
         try { return window.ConnectionManager ? window.ConnectionManager.currentApiClient() : null; } catch (e) { return null; }
     }
 
+    function accountKey(a) {
+        if (!a || !a.isLoggedIn()) return null;
+        var serverId = a.serverId(), userId = a.getCurrentUserId();
+        return serverId && userId ? JSON.stringify([serverId, userId]) : null;
+    }
+
     function routeInfo() {
         var h = location.hash || '', i = h.indexOf('?'), params = {};
         (i >= 0 ? h.slice(i + 1) : '').split('&').forEach(function (kv) {
@@ -64,13 +70,14 @@
 
     var itemCache = {};
     function getItem(id) {
-        var a = api();
-        if (!a) return Promise.reject(new Error('no api client'));
-        if (!itemCache[id]) {
-            itemCache[id] = a.getItem(a.getCurrentUserId(), id);
-            itemCache[id].catch(function () { delete itemCache[id]; });
+        var a = api(), account = accountKey(a);
+        if (!account) return Promise.reject(new Error('no signed-in user'));
+        var key = account + '|' + id;
+        if (!itemCache[key]) {
+            var p = itemCache[key] = a.getItem(a.getCurrentUserId(), id);
+            p.catch(function () { if (itemCache[key] === p) delete itemCache[key]; });
         }
-        return itemCache[id];
+        return itemCache[key];
     }
 
     // The detail controller already requests this item. Share that request instead of making the server
@@ -188,6 +195,8 @@
         window.require(['playbackManager', 'events'], function (p, ev) {
             pm = p && p.default ? p.default : p;
             events = ev && ev.default ? ev.default : ev;
+            events.on(window.ConnectionManager, 'localusersignedin', artworkAccount);
+            events.on(window.ConnectionManager, 'localusersignedout', artworkAccount);
             patchExternalPlayer(pm);
             events.on(pm, 'playerchange', bindPlayer);
             events.on(pm, 'playbackstart', bindPlayer);
@@ -455,13 +464,17 @@
 
     function playingAudio() { try { return !!(pm && pm.isPlayingAudio()); } catch (e) { return false; } }
 
-    function showItem(item) {
+    function showItem(item, canOpen) {
         if (typeof window.require === 'function') {
+            function fallback() {
+                if (!canOpen || canOpen()) location.hash = '#!/item?id=' + item.Id + '&serverId=' + item.ServerId;
+            }
             window.require(['appRouter'], function (r) {
+                if (canOpen && !canOpen()) return;
                 r = r && r.default ? r.default : r;
                 if (r && r.showItem) r.showItem(item);
-                else location.hash = '#!/item?id=' + item.Id + '&serverId=' + item.ServerId;
-            }, function () { location.hash = '#!/item?id=' + item.Id + '&serverId=' + item.ServerId; });
+                else fallback();
+            }, fallback);
         }
     }
 
@@ -544,6 +557,7 @@
     function onViewShow(e) {
         var view = e.target;
         if (!view || !view.classList) return;
+        artworkAccount();
         // phones: the page comes back where it was left, a new one starts at the top (see "the document scrolls")
         if (docScroll && view.classList.contains('page')) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
         if (view.classList.contains('page')) markScrolled();
@@ -1234,22 +1248,54 @@
 
     // ---------- spotlight banner: home page and library suggestions ----------
 
-    var spotCache = {};
-    function spotlightItems(parentId) {
-        var key = parentId || 'home', a = api();
+    var SPOT_PREFIX = 'mui.spot.', pageAccount = null;
+    function artworkAccount() {
+        var a = api(), key = accountKey(a);
+        if (pageAccount ? pageAccount.key === key && pageAccount.client === a : !key) return pageAccount;
+        var prefix = key && SPOT_PREFIX + 'v2.' + key + '|';
+        pageAccount = key ? { key: key, prefix: prefix, client: a, userId: a.getCurrentUserId(), spots: {}, art: {}, artTag: Symbol() } : null;
+        // Discard the old unscoped entries and any picks left by a previous account in this tab.
+        try {
+            for (var i = sessionStorage.length - 1; i >= 0; i--) {
+                var name = sessionStorage.key(i);
+                if (name.indexOf(SPOT_PREFIX) === 0 && (!prefix || name.indexOf(prefix) !== 0)) sessionStorage.removeItem(name);
+            }
+        } catch (e) { }
+        spotlights.forEach(function (s) { s.dispose(); });
+        spotlights = [];
+        clearTimeout(spotWait);
+        updateSpotlights.tries = 0;
+        root.classList.remove('mui-onspotlight');
+        ++artToken;
+        ++itemToken;
+        artPage = false;
+        itemCache = {};
+        titleLists = {};
+        albumArtistLists = {};
+        heroCarry = null;
+        hoverCard = pinnedCard = null;
+        clearTimeout(hoverTimer);
+        setPageBg(null);
+        bgBusy = 0;
+        if (bgLayers) bgLayers.forEach(function (layer) { layer.style.backgroundImage = ''; });
+        return pageAccount;
+    }
+
+    function spotlightItems(parentId, account) {
+        var key = account.prefix + (parentId || 'home'), spotCache = account.spots, a = account.client;
         if (spotCache[key]) return spotCache[key];
         try {
-            var saved = JSON.parse(sessionStorage.getItem('mui.spot.' + key) || 'null');
+            var saved = JSON.parse(sessionStorage.getItem(key) || 'null');
             if (saved && Date.now() - saved.at < 30 * 60000 && saved.items && saved.items.length) return (spotCache[key] = Promise.resolve(saved.items));
         } catch (e) { }
-        if (!a) return Promise.reject(new Error('no api client'));
         var query = {
             IncludeItemTypes: 'Movie,Series', Recursive: true, SortBy: 'DateCreated', SortOrder: 'Descending', ImageTypes: 'Backdrop',
             Limit: 30, ImageTypeLimit: 1, EnableImageTypes: 'Backdrop,Logo,Primary', EnableUserData: true,
             Fields: 'Overview,Genres,ProductionYear,CommunityRating,OfficialRating,RunTimeTicks,ChildCount,EndDate,Status'
         };
         if (parentId) query.ParentId = parentId;
-        spotCache[key] = a.getItems(a.getCurrentUserId(), query).then(function (res) {
+        spotCache[key] = a.getItems(account.userId, query).then(function (res) {
+            if (artworkAccount() !== account) return [];
             var all = (res.Items || []).filter(function (it) { return it.BackdropImageTags && it.BackdropImageTags.length; });
             // the newest ones that have a title logo first, then pick a few of those at random
             var withLogo = all.filter(function (it) { return it.ImageTags && it.ImageTags.Logo; });
@@ -1265,7 +1311,7 @@
                     Position: ud.PlaybackPositionTicks || 0, Favorite: !!ud.IsFavorite
                 };
             });
-            try { sessionStorage.setItem('mui.spot.' + key, JSON.stringify({ at: Date.now(), items: items })); } catch (e) { }
+            try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), items: items })); } catch (e) { }
             return items;
         });
         spotCache[key].catch(function () { delete spotCache[key]; });
@@ -1293,7 +1339,7 @@
 
     var spotlights = [], spotWait = 0;
     function updateSpotlights() {
-        var t = spotlightTarget();
+        var account = artworkAccount(), t = account && spotlightTarget();
         clearTimeout(spotWait);
         if (t && t.pending) {
             // try again shortly; the sections arrive a moment after the page shows
@@ -1303,23 +1349,30 @@
             t = null;
         } else updateSpotlights.tries = 0;
         root.classList.toggle('mui-onspotlight', !!t);
+        spotlights = spotlights.filter(function (s) {
+            if (s.sections.isConnected && (!t || s.sections !== t.sections || s.parentId === t.parentId)) return true;
+            s.dispose();
+            return false;
+        });
         spotlights.forEach(function (s) { s.setActive(!!t && s.sections === t.sections); });
         if (!t) return;
         var existing = spotlights.filter(function (s) { return s.sections === t.sections; })[0];
         if (existing) { existing.ensureAttached(); return; }
-        var record = { sections: t.sections, setActive: function () { }, ensureAttached: function () { } };
+        var record = { sections: t.sections, parentId: t.parentId, setActive: function () { }, ensureAttached: function () { }, dispose: function () { } };
         spotlights.push(record);
-        spotlightItems(t.parentId).then(function (items) {
-            if (!items.length) return;
-            var s = createSpotlight(items, t.sections);
+        spotlightItems(t.parentId, account).then(function (items) {
+            if (artworkAccount() !== account || spotlights.indexOf(record) < 0 || !t.sections.isConnected || !items.length) return;
+            var s = createSpotlight(items, t.sections, t.parentId, account);
             record.setActive = s.setActive;
             record.ensureAttached = s.ensureAttached;
+            record.dispose = s.dispose;
             s.ensureAttached();
             var now = spotlightTarget();
-            s.setActive(!!now && now.sections === t.sections);
-        }, function (e) { console.warn('[ModernUI] spotlight', e); });
-        // forget banners whose page Emby has thrown away
-        spotlights = spotlights.filter(function (s) { return s.sections.isConnected; });
+            s.setActive(!!now && now.sections === t.sections && now.parentId === t.parentId);
+        }, function (e) {
+            spotlights = spotlights.filter(function (s) { return s !== record; });
+            console.warn('[ModernUI] spotlight', e);
+        });
     }
 
     function metaLine(it) {
@@ -1341,8 +1394,10 @@
         return meta;
     }
 
-    function createSpotlight(items, sections) {
-        var a = api();
+    function createSpotlight(items, sections, parentId, account) {
+        var a = account.client, key = account.prefix + (parentId || 'home');
+        function currentAccount() { return artworkAccount() === account; }
+        function openItem(it) { if (currentAccount()) showItem(it, currentAccount); }
         var host = el('div', 'mui-spotlight');
         var shade = el('div', 'mui-sl-shade');
         var dots = el('div', 'mui-sl-dots');
@@ -1362,7 +1417,7 @@
             img.decoding = 'async';
             img.draggable = false;
             slide.appendChild(img);
-            slide.addEventListener('click', function () { showItem(it); });
+            slide.addEventListener('click', function () { openItem(it); });
             slides.push(slide);
 
             var info = el('div', 'mui-sl-info');
@@ -1401,7 +1456,8 @@
                 play.appendChild(bar);
             }
             play.addEventListener('click', function () {
-                if (!pm) return showItem(it);
+                if (!currentAccount()) return;
+                if (!pm) return openItem(it);
                 var opts = { ids: [it.Id], serverId: it.ServerId };
                 if (resume) opts.startPositionTicks = it.Position;
                 pm.play(opts);
@@ -1410,19 +1466,21 @@
             more.type = 'button';
             more.appendChild(icon('info'));
             more.appendChild(el('span', '', L('详细信息', 'Details')));
-            more.addEventListener('click', function () { showItem(it); });
+            more.addEventListener('click', function () { openItem(it); });
             var fav = el('button', 'mui-btn mui-btn-glass mui-btn-round');
             fav.type = 'button';
             fav.setAttribute('aria-label', L('收藏', 'Favorite'));
             var favIcon = el('i', 'md-icon' + (it.Favorite ? ' md-icon-fill' : ''), 'favorite');
             fav.appendChild(favIcon);
             fav.addEventListener('click', function () {
+                if (!currentAccount()) return;
                 var on = !it.Favorite;
-                a.updateFavoriteStatus(a.getCurrentUserId(), it.Id, on).then(function () {
+                a.updateFavoriteStatus(account.userId, it.Id, on).then(function () {
+                    if (!currentAccount()) return;
                     it.Favorite = on;
                     favIcon.classList.toggle('md-icon-fill', on);
                     try {
-                        var key = 'mui.spot.' + (routeInfo().params.parentId || 'home'), saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+                        var saved = JSON.parse(sessionStorage.getItem(key) || 'null');
                         if (saved) { saved.items.forEach(function (x) { if (x.Id === it.Id) x.Favorite = on; }); sessionStorage.setItem(key, JSON.stringify(saved)); }
                     } catch (e) { }
                 });
@@ -1457,6 +1515,7 @@
             if (logo && !logo.getAttribute('src')) logo.src = logo.dataset.src;
         }
         function go(i, manual) {
+            if (!currentAccount()) return;
             var n = items.length;
             i = ((i % n) + n) % n;
             if (swipeMotion && swipeMotion.playState === 'running') {
@@ -1499,7 +1558,7 @@
                     if (queued && active && host.isConnected) go(queued.index, queued.direction);
                 }, function () {});
             }
-            spotArt(host, items[i]);
+            spotArt(host, items[i], account);
             if (old >= 0 || manual) schedule();
         }
         function schedule() {
@@ -1519,18 +1578,17 @@
         }
         // the slides only turn while the banner is in view; scrolled back to it, the current one starts over
         var seen = true;
-        if (window.IntersectionObserver) {
-            new IntersectionObserver(function (entries) {
-                var now = entries[entries.length - 1].intersectionRatio > 0.2;
-                if (now === seen) return;
-                seen = now;
-                setPaused();
-                if (seen && active) restart();
-            }, { threshold: [0, 0.2, 0.4] }).observe(host);
-        }
+        var io = window.IntersectionObserver ? new IntersectionObserver(function (entries) {
+            var now = entries[entries.length - 1].intersectionRatio > 0.2;
+            if (now === seen) return;
+            seen = now;
+            setPaused();
+            if (seen && active) restart();
+        }, { threshold: [0, 0.2, 0.4] }) : null;
+        if (io) io.observe(host);
         function setPaused() { host.classList.toggle('is-paused', hovering || !seen || !active || document.hidden); }
         // the pointer on the banner brings the page's art back to the banner's picture
-        host.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { hovering = true; setPaused(); spotArt(host, items[index], true); } });
+        host.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { hovering = true; setPaused(); spotArt(host, items[index], account, true); } });
         host.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { hovering = false; setPaused(); schedule(); } });
         host.addEventListener('focusin', function () { hovering = true; setPaused(); });
         host.addEventListener('focusout', function () { hovering = false; setPaused(); schedule(); });
@@ -1566,14 +1624,25 @@
         var mo = window.MutationObserver ? new MutationObserver(function () { if (host.parentNode !== sections) ensureAttached(); }) : null;
         if (mo) mo.observe(sections, { childList: true });
         function ensureAttached() {
+            if (!currentAccount()) return;
             if (host.parentNode !== sections || sections.firstElementChild !== host) sections.insertBefore(host, sections.firstElementChild);
             layout();
         }
-        window.addEventListener('resize', function () { if (host.isConnected) layout(); });
+        function onResize() { if (host.isConnected) layout(); }
+        window.addEventListener('resize', onResize);
 
         go(0);
         return {
             ensureAttached: ensureAttached,
+            dispose: function () {
+                active = false;
+                clearTimeout(timer);
+                if (io) io.disconnect();
+                if (mo) mo.disconnect();
+                document.removeEventListener('visibilitychange', setPaused);
+                window.removeEventListener('resize', onResize);
+                host.remove();
+            },
             setActive: function (on) {
                 if (active === on) return;
                 active = on;
@@ -1640,6 +1709,8 @@
         if (plain) return;
         // phones: no blurred art behind pages (two full-screen blurred layers cost every frame of a scroll)
         if (isPhone()) url = null;
+        var account = url && artworkAccount();
+        if (url && !account) return;
         var want = url ? kind + '|' + url : null;
         if (want === bgWant) return;
         bgWant = want;
@@ -1647,7 +1718,7 @@
         root.classList.toggle('mui-itembg', !!url && kind === 'item');
         clearTimeout(bgTimer);
         function show() {
-            if (bgWant !== want || !ensureBg()) return;
+            if (bgWant !== want || (account && artworkAccount() !== account) || !ensureBg()) return;
             if (!url) { bgLayers.forEach(function (l) { l.classList.remove('mui-on'); }); bgShown = null; barColour(null); return; }
             var wait = bgBusy - Date.now();
             if (wait > 0) { bgTimer = setTimeout(show, wait); return; }
@@ -1745,57 +1816,68 @@
     }
 
     // parentId null: the home page (its banner's picks, or covers from anywhere)
-    var libArt = {};
-    function libraryArt(parentId) {
-        if (libArt[parentId]) return libArt[parentId];
-        var p = spotlightItems(parentId).then(function (items) {
+    function libraryArt(parentId, account) {
+        var cache = account.art, key = parentId || 'home';
+        if (cache[key]) return cache[key];
+        var p = spotlightItems(parentId, account).then(function (items) {
+            if (artworkAccount() !== account) return [];
             if (items.length) return items.map(function (it) { return imgUrl(it.Id, 'Backdrop', it.Backdrop, 320, 60, 0); });
             // music and photo libraries have no backdrops; their covers work as well, blurred
-            var a = api(), query = {
+            var query = {
                 Recursive: true, SortBy: 'Random', Limit: 6, ImageTypes: 'Primary', EnableImageTypes: 'Primary',
                 ImageTypeLimit: 1, IncludeItemTypes: 'MusicAlbum,Movie,Series,Video,Photo,BoxSet'
             };
             if (parentId) query.ParentId = parentId;
-            return a.getItems(a.getCurrentUserId(), query).then(function (res) {
+            return account.client.getItems(account.userId, query).then(function (res) {
+                if (artworkAccount() !== account) return [];
                 return (res.Items || []).map(artUrl).filter(Boolean);
             });
         });
-        libArt[parentId] = p;
-        p.catch(function () { delete libArt[parentId]; });
+        cache[key] = p;
+        p.catch(function () { delete cache[key]; });
         return p;
+    }
+
+    function savedPageArt(view, account) {
+        var art = view && view.__muiArt;
+        return art && art.tag === account.artTag ? art.url : null;
     }
 
     function updatePageArt(view, r) {
         r = r || routeInfo();
         view = view || document.querySelector('.view:not(.hide)');
+        var account = artworkAccount();
+        if (!account) return;
         var token = ++artToken, pid = r.params.parentId, lib = !!pid && LIBRARY_PATHS.test(r.path);
         artPage = lib || r.path === 'home' || r.path === 'home.html';
-        if (r.path.indexOf('item') === 0 && r.params.id) { updateItemPage(view, r); return; }
+        if (r.path.indexOf('item') === 0 && r.params.id) { updateItemPage(view, r, account); return; }
         ++itemToken;
         root.classList.remove('mui-videoitem', 'mui-haslogo-page');
         if (isPhone()) { setPageBg(null); return; }
         // the search page comes back with the art of its first match
-        if (r.path === 'search' && view && view.__muiArt) { setPageBg(view.__muiArt, 'lib'); return; }
+        var saved = savedPageArt(view, account);
+        if (r.path === 'search' && saved) { setPageBg(saved, 'lib'); return; }
         if (!artPage) { setPageBg(null); return; }
         // a page that comes back shows the art it had (the banner's last picture, or the last card the pointer
         // rested on)
-        if (view && view.__muiArt) {
-            setPageBg(view.__muiArt, 'lib');
+        if (saved) {
+            setPageBg(saved, 'lib');
             return;
         }
-        libraryArt(lib ? pid : null).then(function (urls) {
-            if (token !== artToken || !urls.length) return;
-            if (view && !view.__muiArt) view.__muiArt = urls[0]; // the banner's first picture: its picks are shuffled already
-            setPageBg(view && view.__muiArt || urls[0], 'lib');
+        libraryArt(lib ? pid : null, account).then(function (urls) {
+            if (artworkAccount() !== account || token !== artToken || !urls.length) return;
+            var url = savedPageArt(view, account) || urls[0];
+            if (view) view.__muiArt = { tag: account.artTag, url: url };
+            setPageBg(url, 'lib');
         }, function () { });
     }
     // The banner's current picture lights the page behind it, so the banner fades into its own art. Skipped while
     // the pointer rests on the card whose art is showing; force: the pointer just came onto the banner.
-    function spotArt(host, it, force) {
+    function spotArt(host, it, account, force) {
         var view = host.closest('.view');
-        if (!view || !it || !it.Backdrop || (pinnedCard && !force)) return;
+        if (!view || !it || !it.Backdrop || (pinnedCard && !force) || artworkAccount() !== account) return;
         var url = imgUrl(it.Id, 'Backdrop', it.Backdrop, 320, 60, 0);
-        view.__muiArt = url;
+        view.__muiArt = { tag: account.artTag, url: url };
         if (artPage && !view.classList.contains('hide') && host.offsetParent !== null) setPageBg(url, 'lib');
     }
 
@@ -1804,6 +1886,8 @@
     var hoverCard = null, hoverTimer = 0, pinnedCard = null;
     function onPointerOver(e) {
         if (e.pointerType !== 'mouse' || !artPage || isPhone()) return;
+        var account = artworkAccount();
+        if (!account || !artPage) return;
         var card = e.target && e.target.closest ? e.target.closest('.card') : null;
         if (card === hoverCard) return;
         hoverCard = card;
@@ -1811,12 +1895,12 @@
         clearTimeout(hoverTimer);
         if (!card || card.closest('.dialog')) return;
         hoverTimer = setTimeout(function () {
-            if (hoverCard !== card || !artPage || !card.isConnected) return;
+            if (artworkAccount() !== account || hoverCard !== card || !artPage || !card.isConnected) return;
             // a library tile's picture is a collage of posters, which only blurs into mud
             var it = cardItem(card), url = it && it.Type && it.Type !== 'CollectionFolder' && it.Type !== 'UserView' ? artUrl(it) : null;
             if (!url) return;
             var view = card.closest('.view');
-            if (view) view.__muiArt = url;
+            if (view) view.__muiArt = { tag: account.artTag, url: url };
             pinnedCard = card;
             setPageBg(url, 'lib');
         }, 450);
@@ -1859,7 +1943,7 @@
         }, after || 0);
     }
 
-    function updateItemPage(view, r) {
+    function updateItemPage(view, r, account) {
         var token = ++itemToken;
         function clear() {
             setPageBg(null);
@@ -1869,7 +1953,7 @@
             if (carried) leaveHero(carried);
         }
         detailItem(view, r.params.id).then(function (item) {
-            if (token !== itemToken) return;
+            if (artworkAccount() !== account || token !== itemToken) return;
             // Scope the phone album header by item type, independently of Album Tint or available artwork.
             if (view) view.classList.toggle('mui-albumpage', item.Type === 'MusicAlbum');
             if (view && isPhone()) phoneDetail(view, item);
@@ -2006,7 +2090,7 @@
                         a.getItem(a.getCurrentUserId(), item.Id).then(function (fresh) {
                             var got = stripTags(fresh.Overview) || (fresh.ImageTags && fresh.ImageTags.Primary && !(item.ImageTags && item.ImageTags.Primary));
                             if (!got) { poll(); return; }
-                            delete itemCache[item.Id];
+                            delete itemCache[accountKey(a) + '|' + item.Id];
                             if (token === itemToken && v.isConnected) artistPage(v, fresh, token);
                         }, poll);
                     }, 5000);
@@ -2308,10 +2392,10 @@
         return { it: it, k: nameKeys(it.Name), k2: it.OriginalTitle && it.OriginalTitle !== it.Name ? nameKeys(it.OriginalTitle) : null,
             artists: artists.map(nameKeys) };
     }
-    // The title and album-artist catalogues are cached independently per library, and failed lookups can retry.
+    // The title and album-artist catalogues are cached per account and library. Failed lookups can retry.
     var titleLists = {}, albumArtistLists = {};
     function titleList(a, parentId) {
-        var key = parentId || '', hit = titleLists[key];
+        var key = accountKey(a) + '|' + (parentId || ''), hit = titleLists[key];
         if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.p;
         var query = {
             IncludeItemTypes: 'Series,Movie,MusicAlbum', Recursive: true, Fields: 'PrimaryImageAspectRatio,ProductionYear,Status,EndDate,OriginalTitle',
@@ -2322,11 +2406,11 @@
             return (r[0].Items || []).map(searchEntry);
         });
         titleLists[key] = { p: p, at: Date.now() };
-        p.catch(function () { delete titleLists[key]; });
+        p.catch(function () { if (titleLists[key] && titleLists[key].p === p) delete titleLists[key]; });
         return p;
     }
     function albumArtistList(a, parentId) {
-        var key = parentId || '', hit = albumArtistLists[key];
+        var key = accountKey(a) + '|' + (parentId || ''), hit = albumArtistLists[key];
         if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.p;
         // MusicArtist items are not reliably included by the general item query. Use Emby's album-artist
         // endpoint so results include only artists credited on albums in this user's selected library.
@@ -2351,6 +2435,8 @@
     }
     // everything a search finds, by kind
     function runSearch(a, term, parentId, signal) {
+        var account = artworkAccount();
+        if (!account || account.key !== accountKey(a)) return Promise.reject(abortError());
         var n = searchKey(term), latin = SETTINGS.pinyinSearch !== false && /^[a-z0-9]+$/.test(n);
         var q = { n: n, l: nlSame(n), latin: latin };
         var own = n && (hasCjk(n) || n.length >= 2);
@@ -2360,6 +2446,7 @@
             own ? ownNameMatches(a, 'Episode', term, parentId, signal) : [],
             own ? ownNameMatches(a, 'Audio', term, parentId, signal) : []
         ]).then(function (r) {
+            if (artworkAccount() !== account) throw abortError();
             var hits = [];
             r[0].concat(r[1]).forEach(function (e) {
                 var score = Math.max(nameScore(e.k, q), nameScore(e.k2, q) - 4);
@@ -2395,24 +2482,25 @@
                     return Promise.resolve([{ Id: 'error', ScrollDirection: 'Vertical', ViewType: 'text', SectionType: 'text', TextInfo: { Text: L('请至少输入两个字母或一个汉字', 'Type at least two letters') } }]);
                 }
                 var a = this.getApiClient ? this.getApiClient() : api();
+                var account = artworkAccount();
                 return runSearch(a, term, this.params && this.params.parentId, signal).then(function (found) {
-                    if (signal && signal.aborted) throw abortError();
+                    if (artworkAccount() !== account || (signal && signal.aborted)) throw abortError();
                     var sections = SEARCH_KINDS.filter(function (kind) { return found[kind.type].length; }).map(function (kind) {
                         return { Id: kind.type, Name: kind.name, Monitor: [], ListOptions: Object.assign({}, kind.list), Items: found[kind.type] };
                     });
                     if (!sections.length) sections.push({ Id: 'error', ScrollDirection: 'Vertical', ViewType: 'text', SectionType: 'text', TextInfo: { Text: L('没有找到匹配的内容', 'Nothing matches') } });
-                    searchArt(self, sections[0].Items || []);
+                    searchArt(self, sections[0].Items || [], account);
                     return sections;
                 });
             };
         }, function (e) { console.warn('[ModernUI] search', e); });
         hookDrawerSearch();
     }
-    function searchArt(view, items) {
+    function searchArt(view, items, account) {
         var url = null;
         items.some(function (it) { url = artUrl(it); return !!url; });
         var v = view && view.view;
-        if (v) v.__muiArt = url;
+        if (v) v.__muiArt = { tag: account.artTag, url: url };
         if (url && (!v || !v.classList.contains('hide'))) setPageBg(url, 'lib');
     }
     function hookDrawerSearch() {
@@ -2425,7 +2513,7 @@
             if (isBox(t) || (t && t.classList && t.classList.contains('searchfields-txtSearch'))) {
                 // the list of titles is ready by the time the first letters are typed
                 var a = api();
-                if (a) { titleList(a, null); albumArtistList(a, null).catch(function () { }); }
+                if (accountKey(a)) { titleList(a, null); albumArtistList(a, null).catch(function () { }); }
             }
             if (!isBox(t) || typeof t.getItems !== 'function' || t.__muiItems) return;
             t.__muiItems = true;
