@@ -23,10 +23,18 @@
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" data-key="EnableAudioFades" /><span data-i18n="audioFades">音乐淡入淡出与智能过渡</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="audioFadesDesc">电脑浏览器里，歌曲开始、暂停、停止和拖动进度时淡入淡出；两首歌交叉过渡，片尾渐弱或静音时提前接上下一首，同一张专辑里接着播的歌不交叉。</div>
+                    <div class="fieldDescription checkboxFieldDescription" data-i18n="audioFadesDesc">电脑浏览器里，手动开始、继续、暂停、停止和拖动进度时淡入淡出；自动换歌时不再停顿，方式见下面的「歌曲间过渡」。</div>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" id="transitionMode" label="歌曲间过渡" data-i18n-label="transitionMode">
+                        <option value="auto" data-i18n="transitionAuto">自动（推荐）：同专辑无缝衔接，其他歌曲交叉过渡，片尾静音提前接</option>
+                        <option value="crossfade" data-i18n="transitionCrossfade">交叉过渡：每次换歌都按下面的时长交叉</option>
+                        <option value="gapless" data-i18n="transitionGapless">无缝：只去掉歌曲之间的停顿，不交叉</option>
+                        <option value="off" data-i18n="transitionOff">关闭：保持 Emby 原来的换歌</option>
+                    </select>
                 </div>
                 <div class="inputContainer">
-                    <input is="emby-input" type="number" id="crossfadeSeconds" min="0" max="12" step="1" label="歌曲间过渡（秒，0 为不过渡）" data-i18n-label="crossfadeSeconds" />
+                    <input is="emby-input" type="number" id="crossfadeSeconds" min="0" max="12" step="1" label="交叉过渡时长（秒）" data-i18n-label="crossfadeSeconds" />
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label><input is="emby-checkbox" type="checkbox" data-key="EnablePhoneLayout" /><span data-i18n="phoneLayout">手机布局</span></label>

@@ -15,8 +15,13 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         albumTint: 'Album colours and lyrics',
         albumTintDesc: 'The player takes its colours from the cover, on a background that flows slowly, with lyrics in the style of Apple Music.',
         audioFades: 'Music fades and smart transitions',
-        audioFadesDesc: 'In desktop browsers songs fade in and out when they start, pause, stop and seek, and cross into the next song; an end that fades out or falls silent hands over early, and the next track of the same album does not cross.',
-        crossfadeSeconds: 'Transition between songs (seconds, 0 for none)',
+        audioFadesDesc: 'In desktop browsers songs fade in and out when they are started by hand, resumed, paused, stopped or sought, and the change to the next song no longer stops; how is set under Transition between songs.',
+        transitionMode: 'Transition between songs',
+        transitionAuto: 'Auto (recommended): seamless within an album, a crossfade between other songs, a quiet end handed over early',
+        transitionCrossfade: 'Crossfade: every change crosses over the length below',
+        transitionGapless: 'Gapless: only the pause between songs goes, no crossing',
+        transitionOff: 'Off: Emby\'s own changes',
+        crossfadeSeconds: 'Crossfade length (seconds)',
         phoneLayout: 'Phone layout',
         phoneLayoutDesc: 'On: phones get the plugin\'s phone pages, after Emby\'s iOS app (still being worked on). Off: phones show Emby\'s own pages, with only the plugin\'s functions there (external player, Open in, pinyin search).',
         webCache: 'Web client cache',
@@ -119,6 +124,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                 view.querySelector('#externalPlayerPackage').value = config.ExternalPlayerPackage == null ? 'xyz.mpv.rex' : config.ExternalPlayerPackage;
                 view.querySelector('#netEaseSpacing').value = config.NetEaseSpacingMs || 1500;
                 view.querySelector('#crossfadeSeconds').value = config.CrossfadeSeconds == null ? 6 : config.CrossfadeSeconds;
+                view.querySelector('#transitionMode').value = config.TransitionMode || 'auto';
                 view.querySelector('#netEaseCookie').value = config.NetEaseCookie || '';
                 loading.hide();
             });
@@ -142,6 +148,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                 config.NetEaseSpacingMs = parseInt(form.querySelector('#netEaseSpacing').value, 10) || 1500;
                 var crossfade = parseInt(form.querySelector('#crossfadeSeconds').value, 10);
                 config.CrossfadeSeconds = isNaN(crossfade) ? 6 : Math.max(0, Math.min(12, crossfade));
+                config.TransitionMode = form.querySelector('#transitionMode').value || 'auto';
                 config.NetEaseCookie = form.querySelector('#netEaseCookie').value.trim();
                 ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);

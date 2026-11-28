@@ -52,7 +52,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 - The album page, the full-screen player and the now-playing bar take the album cover's colours.
 - **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water under a light film grain (WebGL, drawn only while the player shows; still with "Reduce motion").
-- **Fades and smart transitions** (desktop browsers): a song fades in when it starts or resumes and out when it is paused, stopped or changed, and a seek dips for a moment. One song crosses into the next with equal-power curves, the length set on the settings page (6 seconds by default). When the transition starts is decided on the device from the old song's level: an end that fades out or falls silent hands over early, skipping the silence; the next track of the same album only does that, so albums that run on keep their seams.
+- **Fades and smart transitions** (desktop browsers): a song fades in when started by hand or resumed and out when paused, stopped or changed, and a seek dips for a moment. Songs that follow each other don't stop in between: a second player goes on with the end of the old song while Emby loads the next. *Auto* joins the next track of the same album seamlessly (timed by how long Emby takes to start a song, measured on every change), crosses into other songs (6 seconds by default) and hands an end that fades out or falls silent over early; *Crossfade*, *Gapless* and *Off* can be picked on the settings page.
 - Phones and desktops use the same cover sample; album gradients keep inherited artist artwork out.
 - Apple-Music-style covers and lyrics: the current line glows, the others blur with distance, the list glides; bilingual LRC lines are kept together. Point at a line to see its time and click to jump there.
 - Desktop lyrics and queue panels continue from their current position when switched mid-animation. Opening or closing one glides the cover, timeline and buttons to their new place with it.
@@ -132,13 +132,13 @@ Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/
 
 ## Settings
 
-**Dashboard → Plugins → BetterTheEmby → Settings**. Changes apply after the web client reloads.
+**Dashboard → Advanced → BetterTheEmby** (or Plugins → BetterTheEmby → Settings). Changes apply after the web client reloads.
 
 | Group | Settings |
 |---|---|
 | Look | Modern UI · Album colours and lyrics · Phone layout (off by default) · Web client cache |
 | Libraries | Simpler tabs · Series tab · Artists tab · Folder tabs (JSON) · Short version names |
-| Playback | Music fades and smart transitions · Transition between songs (6 s; 0 for none) · External player on Android (off by default) · Package of the external player · Open in button (off by default) |
+| Playback | Music fades and smart transitions · Transition between songs (Auto, Crossfade, Gapless, Off) · Crossfade length (6 s) · External player on Android (off by default) · Package of the external player · Open in button (off by default) |
 | Search | Title search · Pinyin search · Pinyin A–Z index |
 | NetEase | Pause between lookups · Rotate client address (off by default) · Cookie (optional) |
 

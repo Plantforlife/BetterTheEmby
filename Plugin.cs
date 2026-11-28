@@ -23,6 +23,10 @@ namespace BetterTheEmby
         /// <summary>Seconds over which one song crosses into the next, 0 for none (needs <see cref="EnableAudioFades"/>).</summary>
         public int CrossfadeSeconds { get; set; } = 6;
 
+        /// <summary>How one song goes into the next: auto (a seam within an album, a crossfade otherwise, a quiet end handed over early),
+        /// crossfade, gapless or off (needs <see cref="EnableAudioFades"/>).</summary>
+        public string TransitionMode { get; set; } = "auto";
+
         /// <summary>Phones: the plugin's phone layout. Off: a phone keeps Emby's own pages, with only the plugin's functions.</summary>
         public bool EnablePhoneLayout { get; set; } = false;
 
@@ -121,7 +125,8 @@ namespace BetterTheEmby
         {
             return new[]
             {
-                new PluginPageInfo { Name = "bettertheemby", EmbeddedResourcePath = "BetterTheEmby.config.html" },
+                // also in the dashboard's menu, under Advanced
+                new PluginPageInfo { Name = "bettertheemby", EmbeddedResourcePath = "BetterTheEmby.config.html", EnableInMainMenu = true, MenuSection = "advanced", DisplayName = "BetterTheEmby", MenuIcon = "palette" },
                 new PluginPageInfo { Name = "bettertheembyjs", EmbeddedResourcePath = "BetterTheEmby.config.js" }
             };
         }
