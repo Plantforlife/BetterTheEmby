@@ -1349,9 +1349,9 @@
     // so the dark gradients have no bands (at a third of the window's size, as at first, the scaling smoothed the
     // dither away and they showed). When the
     // cover changes, the new cover's colours spread from where the cover is: a soft rippling front with a faint light
-    // along it passes over the screen in 2.6 s (both palettes go through the same fields, so the shapes stay put and
+    // along it passes over the screen in 3 s (both palettes go through the same fields, so the shapes stay put and
     // only the colours change). Without WebGL the cover's gradient under it stays.
-    var FLOW_WAVE_MS = 2600;
+    var FLOW_WAVE_MS = 3000;
     var FLOW_FS = [
         '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
         'uniform vec2 res;uniform float t;uniform vec3 c[5];uniform vec3 d[5];uniform float w;uniform vec2 o;',
