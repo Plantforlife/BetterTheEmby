@@ -32,7 +32,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 <p align="center"><img src="docs/images/motion.gif" width="100%" alt="Opening a film from the home page: the detail page rises in over the blurred art"></p>
 
-- **Home and libraries**: a full-width banner with the title logo, rating, overview and Play / Details / Favorite. The page behind it is the banner's picture, blurred, so the banner fades into its own art. With a mouse, the art follows the card you rest on.
+- **Home and libraries**: a full-width banner with the title logo, rating, overview and Play / Details / Favorite. The page behind it is the banner's picture, blurred, so the banner fades into its own art. The banner and background caches are scoped to the Emby server and account. With a mouse, the art follows the card you rest on.
 - **Detail pages**: a full-width backdrop with parallax, the title logo in place of the title, the poster and lines of text coming in one after another. A show, its seasons and episodes share one backdrop that stays put between them.
 - **Cards**: lift and lean toward the pointer with a soft glare; a click flies the poster to the detail page and back.
 - **Chrome**: frosted-glass header and menus, a pill that slides to the active tab, one highlight that slides through the drawer.
