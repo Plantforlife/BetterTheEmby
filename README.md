@@ -49,6 +49,8 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
   <img src="docs/images/player-flow.gif" width="49%" alt="The player's background flowing in the cover's colours">
 </p>
 <p align="center"><sub>The player with its lyrics, and its background flowing in the cover's colours (the GIF runs at twice the speed).</sub></p>
+<p align="center"><img src="docs/images/cover-change.gif" width="80%" alt="Next by hand: the songs cross and the new cover's colours spread from the cover"></p>
+<p align="center"><sub>Next by hand: the songs cross, and the new cover's colours spread from the cover over the screen.</sub></p>
 
 - The album page, the full-screen player and the now-playing bar take the album cover's colours.
 - **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water under a light film grain whose strength is a setting; when the song changes, the new cover's colours spread from the cover over the screen (WebGL, drawn only while the player shows; still with "Reduce motion").
@@ -133,6 +135,8 @@ Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/
 ## Settings
 
 **Dashboard → Advanced → BetterTheEmby** (or Plugins → BetterTheEmby → Settings): one card per part, with a jump bar at the top. Changes apply after the web client reloads.
+
+<p align="center"><img src="docs/images/settings.png" width="70%" alt="The settings page: a card per part, here Look and Music"></p>
 
 | Group | Settings |
 |---|---|

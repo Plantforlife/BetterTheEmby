@@ -61,6 +61,8 @@
   <img src="docs/images/player-flow.gif" width="49%" alt="播放器背景随封面颜色流动">
 </p>
 <p align="center"><sub>全屏播放器和歌词；背景取封面的颜色缓缓流动（GIF 为 2 倍速）。</sub></p>
+<p align="center"><img src="docs/images/cover-change.gif" width="80%" alt="手动切到下一首：两首歌交叉过渡，新封面的颜色从封面处铺开"></p>
+<p align="center"><sub>手动切到下一首：两首歌交叉过渡，新封面的颜色从封面处向整个屏幕铺开。</sub></p>
 
 - 专辑页、全屏播放器和底部播放条随专辑封面取色。
 - **流动背景**：全屏播放器里，从封面取出的五种颜色像水下的光一样慢慢流动、交融，上面叠一层很轻的胶片颗粒（强度可在设置里调）；换歌时新封面的颜色从封面处向整个屏幕铺开（WebGL，只在播放器显示时绘制；开启「减少动态效果」时为静止画面）。
@@ -169,6 +171,8 @@ Emby 网页端每次打开都要重新确认约 110 个文件。插件把 Emby �
 ## 设置
 
 **控制台 → 高级 → BetterTheEmby**（或 插件 → BetterTheEmby → 设置）。设置按部分分成卡片，顶部可以快速跳转；保存后网页端刷新一次即生效。
+
+<p align="center"><img src="docs/images/settings.png" width="70%" alt="设置页：每个部分一张卡片，图中是外观和音乐"></p>
 
 | 分组 | 设置项 |
 |---|---|
