@@ -2,17 +2,35 @@
 
 **English** · [中文](README.zh-CN.md)
 
-A server plugin that gives the Emby 4.9 web client a modern look and the things it is missing: Apple-TV-style home and detail pages, Apple-Music-style album colours and lyrics, smooth motion, simpler library tabs, title and pinyin search, a phone layout, and artist and album facts from NetEase Cloud Music and Apple Music.
+A server plugin that gives the Emby 4.9 web client a modern look and the things it is missing: Apple-TV-style home and detail pages, Apple-Music-style album colours and lyrics with a flowing player background, fades and smart transitions between songs, smooth motion, simpler library tabs, title and pinyin search, and artist and album facts from NetEase Cloud Music and Apple Music.
+
+![The home page: a banner with the title logo, its blurred art behind the page, and the libraries](docs/images/home.jpg)
+
+<p align="center">
+  <img src="docs/images/movie.jpg" width="49%" alt="A film's detail page with its backdrop, logo and version, audio and subtitle pickers">
+  <img src="docs/images/album.jpg" width="49%" alt="An album page in the colours of its cover">
+</p>
 
 Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles and scripts to Emby's own web client, so nothing in Emby's installation is edited by hand and no separate front end is deployed. Every part can be turned off in the plugin's settings page.
 
 > Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
 
-> **Version 1.0.3. The phone layout is still a work in progress.** It is usable on the iPhone (Safari) and on Android, but unfinished: expect rough edges, and it may change a lot in the next versions. The desktop layout is the finished part. It is off by default, so phones keep Emby's own pages; turn on **Phone layout** on the plugin's settings page to use it.
+## Status in 1.0.4
+
+| Part | Status |
+|---|---|
+| Desktop: home, details, libraries, search, video player | Finished |
+| Music: album colours, lyrics, the player's flowing background, fades and transitions | Finished |
+| Metadata from NetEase Cloud Music and Apple Music | Finished |
+| **Phone layout** | In development, off by default: phones keep Emby's own pages |
+| **Music library: artist pages** (the Artists tab and an artist's page) | In development |
+| **The Series tab** | In development |
 
 ## Features
 
 ### Look and motion (Modern UI)
+
+<p align="center"><img src="docs/images/motion.gif" width="100%" alt="Opening a film from the home page: the detail page rises in over the blurred art"></p>
 
 - **Home and libraries**: a full-width banner with the title logo, rating, overview and Play / Details / Favorite. The page behind it is the banner's picture, blurred, so the banner fades into its own art. With a mouse, the art follows the card you rest on.
 - **Detail pages**: a full-width backdrop with parallax, the title logo in place of the title, the poster and lines of text coming in one after another. A show, its seasons and episodes share one backdrop that stays put between them.
@@ -22,32 +40,47 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 - **Video player**: softer gradients, a bolder seek bar, glass buttons; Skip Intro slides in.
 - "Reduce motion" in the system turns all motion off.
 
+<p align="center"><img src="docs/images/series.jpg" width="80%" alt="A show's detail page"></p>
+
 ### Music (Album Tint)
 
+<p align="center">
+  <img src="docs/images/player.jpg" width="49%" alt="The full-screen player with Apple-Music-style lyrics">
+  <img src="docs/images/player-flow.gif" width="49%" alt="The player's background flowing in the cover's colours">
+</p>
+<p align="center"><sub>The player with its lyrics, and its background flowing in the cover's colours (the GIF runs at twice the speed).</sub></p>
+
 - The album page, the full-screen player and the now-playing bar take the album cover's colours.
+- **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water (WebGL, drawn only while the player shows; still with "Reduce motion").
+- **Fades and smart transitions** (desktop browsers): a song fades in when it starts or resumes and out when it is paused, stopped or changed, and a seek dips for a moment. One song crosses into the next with equal-power curves, the length set on the settings page (6 seconds by default). When the transition starts is decided on the device from the old song's level: an end that fades out or falls silent hands over early, skipping the silence; the next track of the same album only does that, so albums that run on keep their seams.
 - Phones and desktops use the same cover sample; album gradients keep inherited artist artwork out.
 - Apple-Music-style covers and lyrics: the current line glows, the others blur with distance, the list glides; bilingual LRC lines are kept together. Point at a line to see its time and click to jump there.
-- Desktop lyrics and queue panels continue from their current position when switched mid-animation. Opening or closing one glides the cover, timeline and buttons to their new place with it; on phones the big cover morphs into the small one beside the title and back.
-- The desktop now-playing bar is a docked frosted-glass player (track, transport with a slim progress bar between elapsed time and duration in the album's colour, shuffle, repeat, volume and queue); on phones it is a floating mini player.
+- Desktop lyrics and queue panels continue from their current position when switched mid-animation. Opening or closing one glides the cover, timeline and buttons to their new place with it.
+- The desktop now-playing bar is a docked frosted-glass player (track, transport with a slim progress bar between elapsed time and duration in the album's colour, shuffle, repeat, volume and queue).
 - The cover flies between the now-playing bar or album page and the player.
 
 ### Libraries
 
+<p align="center"><img src="docs/images/library.jpg" width="80%" alt="A film library with its tabs and the pinyin A–Z index"></p>
+
 | Library | Tabs |
 |---|---|
-| Movies / TV | Shows or films · Suggestions · Favorites · **Series** |
-| Music | Albums · **Artists** |
+| Movies / TV | Shows or films · Suggestions · Favorites · **Series** (in development) |
+| Music | Albums · **Artists** (in development) |
 | Music libraries you list in *Folder tabs* | one tab per folder, plus an optional "all" tab |
 
-- **Series**: built from Emby collections. Put the shows and films of one franchise into a collection and they appear in release order, with cover, years, genres and overview. The cover transitions into collection details and back like a normal card.
-- **Artists**: one row per artist: photo, name, album count and genres, biography, and albums.
+- **Series** (in development in 1.0.4): built from Emby collections. Put the shows and films of one franchise into a collection and they appear in release order, with cover, years, genres and overview. The cover transitions into collection details and back like a normal card.
+- **Artists** (in development in 1.0.4): one row per artist: photo, name, album count and genres, biography, and albums.
+- **Artist pages** (in development in 1.0.4): photo, a blurred tint and an *About* card with the full biography. An artist without a biography is looked up when an administrator opens the page.
 - **Folder tabs**: for a music library organised in folders (soundtracks by game version, by region…). Each tab shows one folder's albums in folder order (numbers by value, Chinese by pinyin), as wide tiles with their first tracks. An optional title prefix is also omitted in that library's home album rows. See [the format](docs/TECHNICAL.md#folder-tabs).
-- **Artist pages**: photo, a blurred tint and an *About* card with the full biography. An artist without a biography is looked up when an administrator opens the page.
 - **A–Z index**: the letter bar beside a library grid shows pinyin initials A–Z instead of Chinese characters, and every letter is there (Emby lists at most 27 characters).
 - **Short version names**: a detail page's *Version* picker shows what comes after the first " - " of each name, so `天气之子 - 4K BluRay-Remux … - Xcat` reads `4K BluRay-Remux … - Xcat`: the title in front is already the page's heading.
 - Video detail selectors and their desktop menus share the artwork's rounded corners. The selected entry keeps a light-grey background and a dot; its highlight fills the menu without inset strips.
 
 ### Search
+
+<p align="center"><img src="docs/images/search.jpg" width="80%" alt="Typing liulang finds 流浪地球 and 流浪地球2"></p>
+<p align="center"><sub>Pinyin: <code>liulang</code> finds 流浪地球 and 流浪地球2.</sub></p>
 
 - Lists **Shows, Movies, Albums and Album artists**. Albums match their title or album artist; **Episodes / Songs appear only when their own name matches**. Searching a show's name no longer lists all of its episodes.
 - **Pinyin**: full pinyin or initials (`gdyg` and `guduyaogun` both find 孤独摇滚), with n and l treated alike.
@@ -56,16 +89,18 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 ### Phones
 
-> Off by default: phones keep Emby's own pages, with the external player, Open in and pinyin search still working. **Phone layout** on the settings page turns on what follows. Work in progress: usable, but unfinished (see the note at the top).
+> **In development in 1.0.4, and off by default.** Phones keep Emby's own pages, with the external player, Open in and pinyin search still working. **Phone layout** on the settings page turns on the layout below, which is usable but unfinished.
 
 - After Emby's iOS app: pages that run on under Safari's status bar and toolbar, a fixed header with search on the right that gets a band once the page scrolls (no tab bar), compact rows with a blue 更多, and details drawn as a layer at the top of the page: artwork behind the header fading into a page tinted from it, the centred logo, facts, a blue 继续 16:04 / 播放 pill and small round buttons.
 - On a show, the episode row picks what Play plays: the selected episode's name, date and outline follow, and the pill switches between 继续 and 播放.
 - Round buttons on details for played, favourite, Open in, version, audio track and subtitles (the choice goes to Play), and a version panel listing each version's size, bit rate, resolution and codec; ⋯ in the header opens Emby's menu. Further down come the stills, and once Play scrolls away a small Play stays in the header. A library keeps its views, sort and filter in a ⋯ menu; a season opens as a plain episode list, a person as a grid of their films and shows.
 - A details page slides in from the right over the page it was opened from; going back returns to where you were. Pages appear once, in their final shape, with no blurred layers or effects tied to scrolling.
+- On the music player the big cover morphs into the small one beside the title and back; the now-playing bar is a floating mini player; smaller lyrics and translations fit whole phrases.
+
+These work on phones with or without the phone layout:
 
 - **External player on Android** (off by default): videos open in REX Player, mpv or another player installed on the phone, in the version you picked and from where Emby would have started, while the web client keeps its look. Add the web client to the home screen in Chrome to use it like an app.
 - **Open in** (off by default): a detail page button that opens the video in PotPlayer, IINA, Infuse, VLC, mpv, MX Player, nPlayer or another player on this device, with the picked version and subtitles. The player list comes from [embyLaunchPotplayer](https://github.com/bpking1/embyExternalUrl) (MIT).
-- Smaller lyrics and translations fit whole phrases on the full-screen player.
 - **Real full screen on iPhone**: in Safari, Share → *Add to Home Screen*. Opened from the Home Screen, Emby runs without Safari's bars and the page reaches under the status bar.
 
 ### Metadata: NetEase Cloud Music and Apple Music
@@ -101,9 +136,9 @@ Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/
 
 | Group | Settings |
 |---|---|
-| Look | Modern UI · Album colours and lyrics · Phone layout · Web client cache |
+| Look | Modern UI · Album colours and lyrics · Phone layout (off by default) · Web client cache |
 | Libraries | Simpler tabs · Series tab · Artists tab · Folder tabs (JSON) · Short version names |
-| Playback | External player on Android (off by default) · Package of the external player · Open in button (off by default) |
+| Playback | Music fades and smart transitions · Transition between songs (6 s; 0 for none) · External player on Android (off by default) · Package of the external player · Open in button (off by default) |
 | Search | Title search · Pinyin search · Pinyin A–Z index |
 | NetEase | Pause between lookups · Rotate client address (off by default) · Cookie (optional) |
 
@@ -138,23 +173,25 @@ NetEase.cs             NetEase Cloud Music metadata and image provider
 AppleMusic.cs          Apple Music album provider (iTunes Search API)
 web/modernui.js        Modern UI: banners, art, motion, library tabs, search, A–Z index, phone layout
 web/modernui.css       Modern UI styles
-web/albumtint.js       album colours, covers, lyrics, player transitions
+web/albumtint.js       album colours, covers, lyrics, player transitions, flowing background, music fades
 web/serviceworker.js   web client cache
 web/pinyin.js          pinyin of CJK characters (loaded when needed)
 web/config.html|.js    the settings page
 docs/TECHNICAL.md      how it all works
+docs/images/           the screenshots in this file
 ```
 
 ## Known limitations
 
-- The phone layout is unfinished and off by default (see the note at the top); the desktop layout is the finished part.
+- The phone layout, the music library's artist pages and the Series tab are still in development (see [Status](#status-in-104)); the rest of the desktop layout is finished.
+- Music fades and transitions are for desktop browsers: Safari on iOS and Android's browsers may stop Web Audio in the background. Transcoded and HLS streams get fades but no transitions.
 - In Safari on the iPhone a back swipe leaves the page frozen for a few seconds; Emby's web client does it without the plugin too.
 - Made for the web client of Emby 4.9.5.0; other versions may rename the classes it relies on.
 - Works in Emby's bundled web client (browsers, and apps that open the server's web page), not in Emby's native apps.
-- The blurred lyrics and page art use the GPU; very old graphics may stutter.
+- The blurred lyrics, page art and the flowing background use the GPU; very old graphics may stutter.
 - Some details use current CSS (`@starting-style`, `:has()`); older browsers show them without motion.
 - NetEase's and Apple's web endpoints are not official APIs and may change.
 
 ## License
 
-[MIT](LICENSE). Not affiliated with Emby, NetEase Cloud Music or Apple.
+[MIT](LICENSE). Not affiliated with Emby, NetEase Cloud Music or Apple. The screenshots show the author's own library; the films, shows and albums in them belong to their owners.
