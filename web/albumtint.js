@@ -21,6 +21,15 @@
         // the player's moving background (flowFrame), over the cover's gradient
         '#albumtint-flow{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity ' + FADE_MS + 'ms ease}',
         'html.albumtint-osd #albumtint-flow.albumtint-on{opacity:1}',
+        // film grain over the player's background (grainTile): a grey noise tile at one texel to a screen pixel, blended
+        // with overlay so it leaves the colours as they are on average; ten jumps a second, still with reduced motion.
+        // It also breaks up the 8-bit steps of the dark gradients, which the upscaled canvas can't dither itself.
+        '#albumtint-grain{position:absolute;inset:-160px;z-index:1;opacity:0;mix-blend-mode:overlay;background-repeat:repeat;pointer-events:none;transition:opacity ' + FADE_MS + 'ms ease}',
+        'html.albumtint-osd #albumtint-grain{opacity:.16;animation:albumtint-grain 1s steps(1,end) infinite}',
+        '@keyframes albumtint-grain{0%{transform:translate(0,0)}10%{transform:translate(-52px,32px)}20%{transform:translate(44px,-68px)}' +
+            '30%{transform:translate(-92px,-12px)}40%{transform:translate(18px,84px)}50%{transform:translate(-34px,-102px)}60%{transform:translate(78px,46px)}' +
+            '70%{transform:translate(-118px,62px)}80%{transform:translate(106px,-30px)}90%{transform:translate(-8px,-58px)}}',
+        '@media (prefers-reduced-motion:reduce){html.albumtint-osd #albumtint-grain{animation:none}}',
         // the theme's flat background sits under our layer; header/footer/drawer get see-through tints
         'html.albumtint-page .backgroundContainer{background:transparent!important}',
         // Hide inherited artist art as soon as the album is known, including while its palette is loading.
@@ -345,7 +354,35 @@
             anchor.parentNode.insertBefore(host, anchor.nextSibling);
         }
         layers = [host.children[0], host.children[1]];
+        if (!document.getElementById('albumtint-grain')) {
+            var grain = document.createElement('div'), tile = grainTile();
+            grain.id = 'albumtint-grain';
+            grain.setAttribute('aria-hidden', 'true');
+            if (tile) {
+                grain.style.backgroundImage = 'url(' + tile + ')';
+                grain.style.backgroundSize = (256 / (window.devicePixelRatio || 1)) + 'px';
+            }
+            host.appendChild(grain);
+        }
         return true;
+    }
+
+    // a 256 px tile of grey noise around the middle (a sum of three randoms, so most of it stays close)
+    var grainUrl = null;
+    function grainTile() {
+        if (grainUrl !== null) return grainUrl;
+        try {
+            var n = 256, c = document.createElement('canvas'), x = c.getContext('2d');
+            c.width = c.height = n;
+            var img = x.createImageData(n, n), d = img.data;
+            for (var i = 0; i < d.length; i += 4) {
+                d[i] = d[i + 1] = d[i + 2] = 128 + (Math.random() + Math.random() + Math.random() - 1.5) * 70;
+                d[i + 3] = 255;
+            }
+            x.putImageData(img, 0, 0);
+            grainUrl = c.toDataURL('image/png');
+        } catch (e) { grainUrl = ''; }
+        return grainUrl;
     }
 
     function setPage(url) {

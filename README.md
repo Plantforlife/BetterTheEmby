@@ -51,7 +51,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 <p align="center"><sub>The player with its lyrics, and its background flowing in the cover's colours (the GIF runs at twice the speed).</sub></p>
 
 - The album page, the full-screen player and the now-playing bar take the album cover's colours.
-- **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water (WebGL, drawn only while the player shows; still with "Reduce motion").
+- **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water under a light film grain (WebGL, drawn only while the player shows; still with "Reduce motion").
 - **Fades and smart transitions** (desktop browsers): a song fades in when it starts or resumes and out when it is paused, stopped or changed, and a seek dips for a moment. One song crosses into the next with equal-power curves, the length set on the settings page (6 seconds by default). When the transition starts is decided on the device from the old song's level: an end that fades out or falls silent hands over early, skipping the silence; the next track of the same album only does that, so albums that run on keep their seams.
 - Phones and desktops use the same cover sample; album gradients keep inherited artist artwork out.
 - Apple-Music-style covers and lyrics: the current line glows, the others blur with distance, the list glides; bilingual LRC lines are kept together. Point at a line to see its time and click to jump there.
