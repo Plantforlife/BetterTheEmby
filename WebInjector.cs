@@ -169,6 +169,7 @@ namespace BetterTheEmby
             {
                 modernUI = c.EnableModernUI,
                 albumTint = c.EnableAlbumTint,
+                grainStrength = c.GrainStrength,
                 audioFades = c.EnableAudioFades,
                 crossfadeSeconds = c.CrossfadeSeconds,
                 transitionMode = c.TransitionMode ?? "auto",

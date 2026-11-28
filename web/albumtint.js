@@ -25,7 +25,9 @@
         // with overlay so it leaves the colours as they are on average; ten jumps a second, still with reduced motion.
         // It also breaks up the 8-bit steps of the dark gradients, which the upscaled canvas can't dither itself.
         '#albumtint-grain{position:absolute;inset:-160px;z-index:1;opacity:0;mix-blend-mode:overlay;background-repeat:repeat;pointer-events:none;transition:opacity ' + FADE_MS + 'ms ease}',
-        'html.albumtint-osd #albumtint-grain{opacity:.16;animation:albumtint-grain 1s steps(1,end) infinite}',
+        // its strength is a setting (GrainStrength 0-100: opacity .03 + .17 x strength; at 0 a still .03 against the bands)
+        'html.albumtint-osd #albumtint-grain{opacity:var(--albumtint-grain,.064);animation:albumtint-grain 1s steps(1,end) infinite}',
+        'html.albumtint-osd #albumtint-grain.albumtint-still{animation:none}',
         '@keyframes albumtint-grain{0%{transform:translate(0,0)}10%{transform:translate(-52px,32px)}20%{transform:translate(44px,-68px)}' +
             '30%{transform:translate(-92px,-12px)}40%{transform:translate(18px,84px)}50%{transform:translate(-34px,-102px)}60%{transform:translate(78px,46px)}' +
             '70%{transform:translate(-118px,62px)}80%{transform:translate(106px,-30px)}90%{transform:translate(-8px,-58px)}}',
@@ -358,6 +360,8 @@
             var grain = document.createElement('div'), tile = grainTile();
             grain.id = 'albumtint-grain';
             grain.setAttribute('aria-hidden', 'true');
+            grain.style.setProperty('--albumtint-grain', (0.03 + 0.0017 * GRAIN).toFixed(3));
+            if (!GRAIN) grain.classList.add('albumtint-still');
             if (tile) {
                 grain.style.backgroundImage = 'url(' + tile + ')';
                 grain.style.backgroundSize = (256 / (window.devicePixelRatio || 1)) + 'px';
@@ -367,6 +371,10 @@
         return true;
     }
 
+    var GRAIN = (function () {
+        var s = window.BetterTheEmbySettings || {}, v = s.grainStrength == null ? 20 : Number(s.grainStrength);
+        return isFinite(v) ? Math.max(0, Math.min(100, v)) : 20;
+    })();
     // a 256 px tile of grey noise around the middle (a sum of three randoms, so most of it stays close)
     var grainUrl = null;
     function grainTile() {
@@ -1336,20 +1344,30 @@
     // On the music player the cover's colours flow slowly into each other, like light under water (NetEase Cloud
     // Music's player does the like): five colour fields taken from the cover drift on slow paths through a gently
     // warped plane. WebGL on a canvas a third of the window's size that the browser scales up (nothing in it is
-    // sharp), about 30 frames a second and only while the player shows; one still frame with reduced motion. A new
-    // cover's colours take over within a second or two. Without WebGL the cover's gradient under it stays.
+    // sharp), about 30 frames a second and only while the player shows; one still frame with reduced motion. When the
+    // cover changes, the new cover's colours spread from where the cover is: a soft rippling front with a faint light
+    // along it passes over the screen in 2.6 s (both palettes go through the same fields, so the shapes stay put and
+    // only the colours change). Without WebGL the cover's gradient under it stays.
+    var FLOW_WAVE_MS = 2600;
     var FLOW_FS = [
         '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
-        'uniform vec2 res;uniform float t;uniform vec3 c[5];',
+        'uniform vec2 res;uniform float t;uniform vec3 c[5];uniform vec3 d[5];uniform float w;uniform vec2 o;',
         'void main(){',
         'vec2 uv=gl_FragCoord.xy/res;float a=res.x/res.y;vec2 p=vec2(uv.x*a,uv.y);',
         'p+=.14*vec2(sin(p.y*2.1+t*.23),cos(p.x*1.7-t*.19));',
         'p+=.05*vec2(sin(p.y*4.3-t*.31+1.7),cos(p.x*3.9+t*.27+.4));',
-        'vec3 col=vec3(0.);float ws=0.;',
+        'vec3 cn=vec3(0.),co=vec3(0.);float ws=0.;',
         'for(int i=0;i<5;i++){float f=float(i);',
         'vec2 q=vec2(a*(.5+.48*sin(t*(.07+.018*f)+f*1.9)),.5+.48*cos(t*(.06+.015*f)+f*2.6));',
-        'float d=distance(p,q);float w=exp(-d*d*3.);col+=c[i]*w;ws+=w;}',
-        'col/=max(ws,1e-4);',
+        'float e=distance(p,q);float k=exp(-e*e*3.);cn+=c[i]*k;co+=d[i]*k;ws+=k;}',
+        'cn/=max(ws,1e-4);co/=max(ws,1e-4);',
+        'vec3 col=cn;',
+        // a cover change: the new colours (c) spread from the cover (o) over the old ones (d), w from 0 to 1
+        'if(w<1.){',
+        'float r=distance(vec2(uv.x*a,uv.y),vec2(o.x*a,o.y))+.07*sin(p.y*6.+t*.8)+.05*sin(p.x*8.-t*1.1);',
+        'float fr=w*(a+1.5);',
+        'col=mix(cn,co,smoothstep(fr-.45,fr+.05,r));',
+        'col+=.06*(cn+.1)*exp(-(r-fr)*(r-fr)/.02)*sin(3.14159*w);}',
         'col*=1.-.3*distance(uv,vec2(.5,.6));',
         // a little noise against banding in the dark gradients
         'col+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;',
@@ -1386,38 +1404,50 @@
         cv.id = 'albumtint-flow';
         cv.setAttribute('aria-hidden', 'true');
         cv.addEventListener('webglcontextlost', function () { if (flow) cancelAnimationFrame(flow.frame); cv.remove(); flow = false; });
+        function u(name) { return gl.getUniformLocation(prog, name); }
         flow = {
-            cv: cv, gl: gl, res: gl.getUniformLocation(prog, 'res'), t: gl.getUniformLocation(prog, 't'), c: gl.getUniformLocation(prog, 'c'),
-            cur: null, tgt: null, on: false, frame: 0, last: 0, clock: 60 + Math.random() * 300
+            cv: cv, gl: gl, ures: u('res'), ut: u('t'), uc: u('c'), ud: u('d'), uw: u('w'), uo: u('o'),
+            cur: null, old: null, wave: 1, waveAt: 0, origin: [0.3, 0.55], on: false, frame: 0, last: 0, clock: 60 + Math.random() * 300
         };
         return flow;
     }
     function flowAttach() {
         if (flow && !flow.cv.isConnected && ensureDom()) document.getElementById('albumtint-bg').appendChild(flow.cv);
     }
+    function flowEase(w) { return w >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * w); }
     function flowFrame(now) {
         var f = flow;
         if (!f || !f.on) { if (f) f.frame = 0; return; }
-        f.frame = reduceMotion ? 0 : requestAnimationFrame(flowFrame);
+        var waving = f.wave < 1;
+        f.frame = reduceMotion && !waving ? 0 : requestAnimationFrame(flowFrame);
         if (f.last && now - f.last < 30) return;
         var dt = f.last ? Math.min(0.1, (now - f.last) / 1000) : 0;
         f.last = now;
         f.clock += dt;
+        if (waving) f.wave = Math.min(1, (now - f.waveAt) / FLOW_WAVE_MS);
         var gl = f.gl, w = Math.max(64, Math.round(innerWidth / 3)), h = Math.max(48, Math.round(innerHeight / 3));
         if (f.cv.width !== w || f.cv.height !== h) { f.cv.width = w; f.cv.height = h; gl.viewport(0, 0, w, h); }
-        var k = reduceMotion ? 1 : Math.min(1, dt * 1.5);
-        for (var i = 0; i < 15; i++) f.cur[i] += (f.tgt[i] - f.cur[i]) * k;
-        gl.uniform2f(f.res, w, h);
-        gl.uniform1f(f.t, f.clock);
-        gl.uniform3fv(f.c, f.cur);
+        gl.uniform2f(f.ures, w, h);
+        gl.uniform1f(f.ut, f.clock);
+        gl.uniform3fv(f.uc, f.cur);
+        gl.uniform3fv(f.ud, f.old);
+        gl.uniform1f(f.uw, flowEase(f.wave));
+        gl.uniform2f(f.uo, f.origin[0], f.origin[1]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function flowShow(on) {
         if (!flow) return;
         flow.on = on;
-        flow.cv.classList.toggle('albumtint-on', on && !!flow.tgt);
+        flow.cv.classList.toggle('albumtint-on', on && !!flow.cur);
         if (!on) { cancelAnimationFrame(flow.frame); flow.frame = 0; }
-        else if (flow.tgt && !flow.frame) { flowAttach(); flow.last = 0; flow.frame = requestAnimationFrame(flowFrame); }
+        else if (flow.cur && !flow.frame) { flowAttach(); flow.last = 0; flow.frame = requestAnimationFrame(flowFrame); }
+    }
+    // the middle of the player's cover, in the canvas' terms (y up)
+    function flowOrigin() {
+        var img = document.querySelector('.view:not(.hide) .osdRemoteControlImageCardContent, .view:not(.hide) .osdRemoteControlImageCardBox');
+        var r = img && img.getBoundingClientRect();
+        if (!r || !r.width || !innerWidth || !innerHeight) return [0.3, 0.55];
+        return [(r.left + r.width / 2) / innerWidth, 1 - (r.top + r.height / 2) / innerHeight];
     }
     function flowCover(url) {
         if (url === flowUrl) return;
@@ -1429,8 +1459,19 @@
             if (!flowInit()) { if (flow === null) flowUrl = null; return; }
             var tgt = new Float32Array(15);
             s.flow.forEach(function (c, i) { tgt.set(c, i * 3); });
-            if (!flow.cur) flow.cur = tgt.slice();
-            flow.tgt = tgt;
+            if (!flow.cur || reduceMotion || !root.classList.contains('albumtint-osd')) {
+                flow.cur = flow.old = tgt;
+                flow.wave = 1;
+            } else {
+                // what is on screen now (roughly, while a change is still under way) gives way to the new cover's colours
+                var e = flowEase(flow.wave), old = new Float32Array(15);
+                for (var i = 0; i < 15; i++) old[i] = flow.old[i] + (flow.cur[i] - flow.old[i]) * e;
+                flow.old = old;
+                flow.cur = tgt;
+                flow.wave = 0;
+                flow.waveAt = performance.now();
+                flow.origin = flowOrigin();
+            }
             flowAttach();
             flowShow(root.classList.contains('albumtint-osd'));
         }, function () { if (token === flowToken) flowUrl = null; });

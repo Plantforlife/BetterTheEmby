@@ -17,6 +17,9 @@ namespace BetterTheEmby
         /// <summary>Album colours, covers and lyrics in the music player.</summary>
         public bool EnableAlbumTint { get; set; } = true;
 
+        /// <summary>Film grain over the music player's background, 0 to 100 (0 keeps an invisible layer against colour bands).</summary>
+        public int GrainStrength { get; set; } = 20;
+
         /// <summary>Music in desktop browsers: songs fade in and out (start, pause, stop, seek) and cross into the next.</summary>
         public bool EnableAudioFades { get; set; } = true;
 

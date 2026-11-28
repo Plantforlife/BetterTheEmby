@@ -1,118 +1,202 @@
 <div id="betterTheEmbyConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-textarea,emby-select" data-controller="__plugin/bettertheembyjs">
+    <style>
+        /* Grouped into cards; neutral greys so Emby's light and dark themes both work */
+        #betterTheEmbyConfigPage .bte { max-width: 56em; margin: 0 auto; padding-bottom: 1em; }
+        #betterTheEmbyConfigPage .bte-hero { display: flex; align-items: center; gap: 1.1em; flex-wrap: wrap; margin: 1.2em 0 1em; padding: 1.4em 1.6em; border-radius: 20px; border: 1px solid rgba(127,127,127,.18); background: linear-gradient(135deg, rgba(82,181,75,.22), rgba(70,140,200,.16) 55%, rgba(160,90,210,.16)); }
+        #betterTheEmbyConfigPage .bte-logo { width: 3.2em; height: 3.2em; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #52b54b, #3a8fd6); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+        #betterTheEmbyConfigPage .bte-logo .md-icon { font-size: 1.8em; }
+        #betterTheEmbyConfigPage .bte-hero h1 { margin: 0; font-size: 1.55em; font-weight: 600; }
+        #betterTheEmbyConfigPage .bte-hero p { margin: .3em 0 0; opacity: .75; font-size: .92em; }
+        #betterTheEmbyConfigPage .bte-ver { font-size: .55em; font-weight: 500; padding: .2em .65em; border-radius: 99px; background: rgba(127,127,127,.22); margin-left: .6em; vertical-align: middle; }
+        #betterTheEmbyConfigPage .bte-lang { margin-left: auto; min-width: 9em; }
+        #betterTheEmbyConfigPage .bte-lang .selectContainer { margin: 0; }
+        #betterTheEmbyConfigPage .bte-nav { display: flex; flex-wrap: wrap; gap: .5em; margin: 0 0 1.2em; }
+        #betterTheEmbyConfigPage .bte-chip { display: inline-flex; align-items: center; gap: .4em; padding: .4em .95em; border-radius: 99px; border: 1px solid rgba(127,127,127,.25); background: rgba(127,127,127,.1); color: inherit; font: inherit; font-size: .9em; cursor: pointer; }
+        #betterTheEmbyConfigPage .bte-chip:hover { background: rgba(127,127,127,.2); }
+        #betterTheEmbyConfigPage .bte-chip .md-icon { font-size: 1.15em; opacity: .85; }
+        #betterTheEmbyConfigPage .bte-card { margin-bottom: 1.2em; padding: .2em 1.6em 1.1em; border-radius: 18px; border: 1px solid rgba(127,127,127,.18); background: rgba(127,127,127,.07); scroll-margin-top: 5em; }
+        #betterTheEmbyConfigPage .bte-head { display: flex; align-items: center; gap: .85em; margin-bottom: 1em; padding: 1em 0 .8em; border-bottom: 1px solid rgba(127,127,127,.15); }
+        #betterTheEmbyConfigPage .bte-icon { width: 2.4em; height: 2.4em; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; }
+        #betterTheEmbyConfigPage .bte-head h2 { margin: 0; font-size: 1.18em; font-weight: 600; }
+        #betterTheEmbyConfigPage .bte-head p { margin: .2em 0 0; font-size: .86em; opacity: .7; }
+        #betterTheEmbyConfigPage .bte-badge { margin-left: .55em; padding: .1em .55em; border-radius: 99px; font-size: .72em; font-weight: 500; vertical-align: middle; color: #e9a825; background: rgba(233,168,37,.16); }
+        #betterTheEmbyConfigPage .bte-dep { margin-left: 2.4em; transition: opacity .2s ease; }
+        #betterTheEmbyConfigPage .bte-off { opacity: .38; pointer-events: none; }
+        #betterTheEmbyConfigPage .bte-range-label { display: block; margin-bottom: .35em; }
+        #betterTheEmbyConfigPage .bte-range { display: flex; align-items: center; gap: 1em; }
+        #betterTheEmbyConfigPage .bte-range input { flex: 1; accent-color: #52b54b; }
+        #betterTheEmbyConfigPage .bte-range output { min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; opacity: .85; }
+        #betterTheEmbyConfigPage .bte-save { position: sticky; bottom: 0; z-index: 2; margin-top: .4em; padding: .8em 1em; border-radius: 16px; background: rgba(127,127,127,.12); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+        #betterTheEmbyConfigPage .bte-save .button-submit { margin: 0; }
+    </style>
     <div data-role="content">
-        <div class="content-primary">
+        <div class="content-primary bte">
             <form class="betterTheEmbyConfigForm">
                 <!-- The page is in Chinese; config.js has the English and switches to it (remembered in this browser). -->
-                <div class="selectContainer">
-                    <select is="emby-select" id="configLanguage" label="语言" data-i18n-label="language">
-                        <option value="zh">中文</option>
-                        <option value="en">English</option>
-                    </select>
+                <div class="bte-hero">
+                    <div class="bte-logo"><i class="md-icon">auto_awesome</i></div>
+                    <div>
+                        <h1>BetterTheEmby<span class="bte-ver" id="bteVersion"></span></h1>
+                        <p data-i18n="heroDesc">让 Emby 网页端更好看、更好用。保存后，网页端刷新一次即生效。</p>
+                    </div>
+                    <div class="bte-lang">
+                        <div class="selectContainer">
+                            <select is="emby-select" id="configLanguage" label="语言" data-i18n-label="language">
+                                <option value="zh">中文</option>
+                                <option value="en">English</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
 
-                <p class="fieldDescription" data-i18n="reloadNote">保存后，网页端刷新一次即生效。</p>
-
-                <h2 class="sectionTitle" data-i18n="look">外观</h2>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableModernUI" /><span data-i18n="modernUI">现代外观</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="modernUIDesc">首页横幅、页面背景、详情页大图、动画、毛玻璃顶栏。</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableAlbumTint" /><span data-i18n="albumTint">专辑配色与歌词</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="albumTintDesc">播放器随封面取色，背景缓缓流动，Apple Music 式歌词。</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableAudioFades" /><span data-i18n="audioFades">音乐淡入淡出与智能过渡</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="audioFadesDesc">电脑浏览器里，手动开始、继续、暂停、停止和拖动进度时淡入淡出；自动换歌时不再停顿，方式见下面的「歌曲间过渡」。</div>
-                </div>
-                <div class="selectContainer">
-                    <select is="emby-select" id="transitionMode" label="歌曲间过渡" data-i18n-label="transitionMode">
-                        <option value="auto" data-i18n="transitionAuto">自动（推荐）：同专辑无缝衔接，其他歌曲交叉过渡，片尾静音提前接</option>
-                        <option value="crossfade" data-i18n="transitionCrossfade">交叉过渡：每次换歌都按下面的时长交叉</option>
-                        <option value="gapless" data-i18n="transitionGapless">无缝：只去掉歌曲之间的停顿，不交叉</option>
-                        <option value="off" data-i18n="transitionOff">关闭：保持 Emby 原来的换歌</option>
-                    </select>
-                </div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="number" id="crossfadeSeconds" min="0" max="12" step="1" label="交叉过渡时长（秒）" data-i18n-label="crossfadeSeconds" />
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnablePhoneLayout" /><span data-i18n="phoneLayout">手机布局</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="phoneLayoutDesc">打开后手机换成插件的手机界面（仿 Emby iOS App，还在完善）。关闭时手机显示 Emby 原版页面，只保留外部播放器、其他播放器按钮和拼音搜索这些功能。</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableWebCache" /><span data-i18n="webCache">网页缓存</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="webCacheDesc">在浏览器里缓存网页端文件（仅 HTTPS），打开更快。</div>
+                <div class="bte-nav">
+                    <button type="button" class="bte-chip" data-target="bteLook"><i class="md-icon">palette</i><span data-i18n="look">外观</span></button>
+                    <button type="button" class="bte-chip" data-target="bteMusic"><i class="md-icon">music_note</i><span data-i18n="music">音乐</span></button>
+                    <button type="button" class="bte-chip" data-target="bteLibraries"><i class="md-icon">video_library</i><span data-i18n="libraries">媒体库</span></button>
+                    <button type="button" class="bte-chip" data-target="btePlayback"><i class="md-icon">play_circle_outline</i><span data-i18n="playback">播放</span></button>
+                    <button type="button" class="bte-chip" data-target="bteSearch"><i class="md-icon">search</i><span data-i18n="search">搜索</span></button>
+                    <button type="button" class="bte-chip" data-target="bteNetEase"><i class="md-icon">cloud_queue</i><span data-i18n="netEase">网易云音乐</span></button>
                 </div>
 
-                <h2 class="sectionTitle" data-i18n="libraries">媒体库</h2>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="SimplifyLibraryTabs" /><span data-i18n="simplifyTabs">精简标签</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="simplifyTabsDesc">视频库只留 影片/节目 · 推荐 · 收藏，音乐库只留 专辑。</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableSeriesTab" /><span data-i18n="seriesTab">「系列」标签</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="seriesTabDesc">视频库里按 Emby 合集列出系列作品。</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableArtistFeed" /><span data-i18n="artistFeed">「艺人」标签</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="artistFeedDesc">音乐库里每位艺人一行：照片、简介和专辑。</div>
-                </div>
-                <div class="inputContainer">
-                    <label>
-                        <textarea is="emby-textarea" id="folderTabs" rows="8" label="按文件夹分类的音乐库（JSON）" data-i18n-label="folderTabs" class="textarea-mono"></textarea>
-                    </label>
-                    <div class="fieldDescription" data-i18n="folderTabsDesc">让某个音乐库的标签对应库里的文件夹，格式见 README。留空即不启用。</div>
-                </div>
+                <section class="bte-card" id="bteLook">
+                    <div class="bte-head">
+                        <div class="bte-icon" style="background:linear-gradient(135deg,#8e6bff,#4f8cff)"><i class="md-icon">palette</i></div>
+                        <div><h2 data-i18n="look">外观</h2><p data-i18n="lookDesc">整体风格、手机端和加载速度</p></div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableModernUI" /><span data-i18n="modernUI">现代外观</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="modernUIDesc">首页横幅、页面背景、详情页大图、动画、毛玻璃顶栏。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnablePhoneLayout" /><span data-i18n="phoneLayout">手机布局</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="phoneLayoutDesc">打开后手机换成插件的手机界面（仿 Emby iOS App，还在完善）。关闭时手机显示 Emby 原版页面，只保留外部播放器、其他播放器按钮和拼音搜索这些功能。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableWebCache" /><span data-i18n="webCache">网页缓存</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="webCacheDesc">在浏览器里缓存网页端文件（仅 HTTPS），打开更快。</div>
+                    </div>
+                </section>
 
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableShortVersionNames" /><span data-i18n="shortVersionNames">简化版本名称</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="shortVersionNamesDesc">详情页的「版本」下拉框只显示第一个「 - 」之后的内容，去掉与标题重复的前缀。</div>
-                </div>
+                <section class="bte-card" id="bteMusic">
+                    <div class="bte-head">
+                        <div class="bte-icon" style="background:linear-gradient(135deg,#ff5f8f,#ff8a4c)"><i class="md-icon">music_note</i></div>
+                        <div><h2 data-i18n="music">音乐</h2><p data-i18n="musicDesc">播放器的配色、背景、歌词，以及歌曲之间的过渡</p></div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableAlbumTint" /><span data-i18n="albumTint">专辑配色与歌词</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="albumTintDesc">播放器随封面取色，背景缓缓流动，换歌时新封面的颜色从封面处铺开；Apple Music 式歌词。</div>
+                    </div>
+                    <div class="inputContainer bte-dep" data-depends="EnableAlbumTint">
+                        <label class="bte-range-label" for="grainStrength" data-i18n="grainStrength">背景胶片颗粒</label>
+                        <div class="bte-range"><input type="range" id="grainStrength" min="0" max="100" step="5" /><output id="grainStrengthValue"></output></div>
+                        <div class="fieldDescription" data-i18n="grainStrengthDesc">0 为关闭（仍保留一层看不出的细噪点，防止背景出现色带），默认 20。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableAudioFades" /><span data-i18n="audioFades">音乐淡入淡出与智能过渡</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="audioFadesDesc">电脑浏览器里，手动开始、继续、暂停、停止和拖动进度时淡入淡出；换歌（自动或手动）时不再停顿，方式见下面的「歌曲间过渡」。</div>
+                    </div>
+                    <div class="selectContainer bte-dep" data-depends="EnableAudioFades">
+                        <select is="emby-select" id="transitionMode" label="歌曲间过渡" data-i18n-label="transitionMode">
+                            <option value="auto" data-i18n="transitionAuto">自动（推荐）：同专辑无缝衔接，其他歌曲交叉过渡，片尾静音提前接</option>
+                            <option value="crossfade" data-i18n="transitionCrossfade">交叉过渡：每次换歌都按下面的时长交叉</option>
+                            <option value="gapless" data-i18n="transitionGapless">无缝：只去掉歌曲之间的停顿，不交叉</option>
+                            <option value="off" data-i18n="transitionOff">关闭：保持 Emby 原来的换歌</option>
+                        </select>
+                    </div>
+                    <div class="inputContainer bte-dep" data-depends="EnableAudioFades" data-modes="auto crossfade">
+                        <input is="emby-input" type="number" id="crossfadeSeconds" min="0" max="12" step="1" label="交叉过渡时长（秒）" data-i18n-label="crossfadeSeconds" />
+                        <div class="fieldDescription" data-i18n="crossfadeSecondsDesc">不同歌曲之间交叉的时长；手动切歌最长 2 秒。</div>
+                    </div>
+                </section>
 
-                <h2 class="sectionTitle" data-i18n="playback">播放</h2>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableExternalPlayer" /><span data-i18n="externalPlayer">安卓上用外部播放器</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="externalPlayerDesc">在安卓的浏览器或添加到主屏幕的网页里，视频交给下面的播放器播放（原始文件，不转码，从 Emby 本来开始的位置播起）。音乐、直播和投屏不受影响。</div>
-                </div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="text" id="externalPlayerPackage" autocomplete="off" label="外部播放器的包名" data-i18n-label="externalPlayerPackage" />
-                    <div class="fieldDescription" data-i18n="externalPlayerPackageDesc">REX Player 是 xyz.mpv.rex，mpv 是 is.xyz.mpv，VLC 是 org.videolan.vlc，MX Player 是 com.mxtech.videoplayer.ad。留空即 REX Player（浏览器不会为网页链接弹出应用选择框，所以必须指定一个）。</div>
-                </div>
+                <section class="bte-card" id="bteLibraries">
+                    <div class="bte-head">
+                        <div class="bte-icon" style="background:linear-gradient(135deg,#2fb4ff,#3a6dff)"><i class="md-icon">video_library</i></div>
+                        <div><h2 data-i18n="libraries">媒体库</h2><p data-i18n="librariesDesc">媒体库的标签、文件夹分类和版本名称</p></div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="SimplifyLibraryTabs" /><span data-i18n="simplifyTabs">精简标签</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="simplifyTabsDesc">视频库只留 影片/节目 · 推荐 · 收藏，音乐库只留 专辑。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableSeriesTab" /><span data-i18n="seriesTab">「系列」标签</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="seriesTabDesc">视频库里按 Emby 合集列出系列作品。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableArtistFeed" /><span data-i18n="artistFeed">「艺人」标签</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="artistFeedDesc">音乐库里每位艺人一行：照片、简介和专辑。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableShortVersionNames" /><span data-i18n="shortVersionNames">简化版本名称</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="shortVersionNamesDesc">详情页的「版本」下拉框只显示第一个「 - 」之后的内容，去掉与标题重复的前缀。</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label>
+                            <textarea is="emby-textarea" id="folderTabs" rows="7" label="按文件夹分类的音乐库（JSON）" data-i18n-label="folderTabs" class="textarea-mono"></textarea>
+                        </label>
+                        <div class="fieldDescription" data-i18n="folderTabsDesc">让某个音乐库的标签对应库里的文件夹，格式见 README。留空即不启用。</div>
+                    </div>
+                </section>
 
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableExternalPlayerMenu" /><span data-i18n="externalPlayerMenu">「其他播放器」按钮</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="externalPlayerMenuDesc">详情页多一个按钮，列出这台设备上能用的播放器：Windows 的 PotPlayer，Mac 的 IINA，苹果设备的 Infuse，安卓的 REX、mpv、MX Player，以及 VLC、nPlayer 等，还能复制串流地址。电脑上的 VLC 和 mpv 需要先装链接处理程序（vlc-protocol、mpv-handler）。</div>
-                </div>
+                <section class="bte-card" id="btePlayback">
+                    <div class="bte-head">
+                        <div class="bte-icon" style="background:linear-gradient(135deg,#34c759,#1fa38a)"><i class="md-icon">play_circle_outline</i></div>
+                        <div><h2 data-i18n="playback">播放</h2><p data-i18n="playbackDesc">用别的播放器打开视频</p></div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableExternalPlayer" /><span data-i18n="externalPlayer">安卓上用外部播放器</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="externalPlayerDesc">在安卓的浏览器或添加到主屏幕的网页里，视频交给下面的播放器播放（原始文件，不转码，从 Emby 本来开始的位置播起）。音乐、直播和投屏不受影响。</div>
+                    </div>
+                    <div class="inputContainer bte-dep" data-depends="EnableExternalPlayer">
+                        <input is="emby-input" type="text" id="externalPlayerPackage" autocomplete="off" label="外部播放器的包名" data-i18n-label="externalPlayerPackage" />
+                        <div class="fieldDescription" data-i18n="externalPlayerPackageDesc">REX Player 是 xyz.mpv.rex，mpv 是 is.xyz.mpv，VLC 是 org.videolan.vlc，MX Player 是 com.mxtech.videoplayer.ad。留空即 REX Player（浏览器不会为网页链接弹出应用选择框，所以必须指定一个）。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableExternalPlayerMenu" /><span data-i18n="externalPlayerMenu">「其他播放器」按钮</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="externalPlayerMenuDesc">详情页多一个按钮，列出这台设备上能用的播放器：Windows 的 PotPlayer，Mac 的 IINA，苹果设备的 Infuse，安卓的 REX、mpv、MX Player，以及 VLC、nPlayer 等，还能复制串流地址。电脑上的 VLC 和 mpv 需要先装链接处理程序（vlc-protocol、mpv-handler）。</div>
+                    </div>
+                </section>
 
-                <h2 class="sectionTitle" data-i18n="search">搜索</h2>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnableSmartSearch" /><span data-i18n="smartSearch">按标题搜索</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="smartSearchDesc">列出节目、电影、专辑及专辑艺人，也可按艺人找到其专辑；单集或单曲只在自己的名字匹配时出现。</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnablePinyinSearch" /><span data-i18n="pinyinSearch">拼音搜索</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="pinyinSearchDesc">全拼或首字母（gdyg → 孤独摇滚），n 和 l 不分。</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="EnablePinyinIndex" /><span data-i18n="pinyinIndex">拼音字母索引</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="pinyinIndexDesc">媒体库右侧索引栏显示 A–Z 而不是汉字。</div>
-                </div>
+                <section class="bte-card" id="bteSearch">
+                    <div class="bte-head">
+                        <div class="bte-icon" style="background:linear-gradient(135deg,#ffb020,#ff7a1a)"><i class="md-icon">search</i></div>
+                        <div><h2 data-i18n="search">搜索</h2><p data-i18n="searchDesc">更准的搜索结果和拼音</p></div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableSmartSearch" /><span data-i18n="smartSearch">按标题搜索</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="smartSearchDesc">列出节目、电影、专辑及专辑艺人，也可按艺人找到其专辑；单集或单曲只在自己的名字匹配时出现。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnablePinyinSearch" /><span data-i18n="pinyinSearch">拼音搜索</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="pinyinSearchDesc">全拼或首字母（gdyg → 孤独摇滚），n 和 l 不分。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnablePinyinIndex" /><span data-i18n="pinyinIndex">拼音字母索引</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="pinyinIndexDesc">媒体库右侧索引栏显示 A–Z 而不是汉字。</div>
+                    </div>
+                </section>
 
-                <h2 class="sectionTitle" data-i18n="netEase">网易云音乐</h2>
-                <div class="inputContainer">
-                    <input is="emby-input" type="number" id="netEaseSpacing" min="500" max="10000" step="100" label="查询间隔（毫秒）" data-i18n-label="netEaseSpacing" />
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" data-key="NetEaseRotateAddress" /><span data-i18n="rotateAddress">轮换来源地址</span></label>
-                    <div class="fieldDescription checkboxFieldDescription" data-i18n="rotateAddressDesc">每次查询在 X-Real-IP 里换一个国内地址，绕开网易云按地址的限流。这是网易云没有提供的做法，接口可能随时变化，请自行权衡后开启。</div>
-                </div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="password" id="netEaseCookie" autocomplete="off" label="网易云 Cookie（可选）" data-i18n-label="netEaseCookie" />
-                    <div class="fieldDescription" data-i18n="netEaseCookieDesc">匿名查询被拒时，用已登录的会话再试一次。可以粘贴整段 Cookie，或只填 MUSIC_U 的值。建议用小号。</div>
-                </div>
+                <section class="bte-card" id="bteNetEase">
+                    <div class="bte-head">
+                        <div class="bte-icon" style="background:linear-gradient(135deg,#ff4b4b,#c2185b)"><i class="md-icon">cloud_queue</i></div>
+                        <div><h2 data-i18n="netEase">网易云音乐</h2><p data-i18n="netEaseDesc">为音乐库补全艺人和专辑资料</p></div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="netEaseSpacing" min="500" max="10000" step="100" label="查询间隔（毫秒）" data-i18n-label="netEaseSpacing" />
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="NetEaseRotateAddress" /><span data-i18n="rotateAddress">轮换来源地址</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="rotateAddressDesc">每次查询在 X-Real-IP 里换一个国内地址，绕开网易云按地址的限流。这是网易云没有提供的做法，接口可能随时变化，请自行权衡后开启。</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="password" id="netEaseCookie" autocomplete="off" label="网易云 Cookie（可选）" data-i18n-label="netEaseCookie" />
+                        <div class="fieldDescription" data-i18n="netEaseCookieDesc">匿名查询被拒时，用已登录的会话再试一次。可以粘贴整段 Cookie，或只填 MUSIC_U 的值。建议用小号。</div>
+                    </div>
+                </section>
 
-                <button is="emby-button" type="submit" class="raised button-submit block"><span data-i18n="save">保存</span></button>
+                <div class="bte-save">
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span data-i18n="save">保存</span></button>
+                </div>
             </form>
         </div>
     </div>

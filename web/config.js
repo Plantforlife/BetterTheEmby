@@ -8,14 +8,26 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
     var LANG_KEY = 'bettertheemby.config.lang';
     var EN = {
         language: 'Language',
+        heroDesc: 'A better-looking, easier Emby web client. Changes apply after reloading the web client.',
+        music: 'Music',
+        lookDesc: 'The overall look, phones and loading speed',
+        musicDesc: 'The player\'s colours, background and lyrics, and the transitions between songs',
+        librariesDesc: 'Library tabs, folder tabs and version names',
+        playbackDesc: 'Videos in other players',
+        searchDesc: 'Better search results, and pinyin',
+        netEaseDesc: 'Artist and album facts for music libraries',
+        inDev: 'In development',
+        grainStrength: 'Film grain on the background',
+        grainStrengthDesc: '0 turns it off (an invisible fine noise stays, which keeps the background from banding); 20 by default.',
+        crossfadeSecondsDesc: 'How long different songs cross; a change by hand crosses for at most 2 seconds.',
         reloadNote: 'Changes apply after reloading the web client.',
         look: 'Look',
         modernUI: 'Modern UI',
         modernUIDesc: 'Banners, art behind pages, detail backdrops, motion, glass header.',
         albumTint: 'Album colours and lyrics',
-        albumTintDesc: 'The player takes its colours from the cover, on a background that flows slowly, with lyrics in the style of Apple Music.',
+        albumTintDesc: 'The player takes its colours from the cover, on a background that flows slowly; when the song changes, the new cover\'s colours spread from the cover. Lyrics in the style of Apple Music.',
         audioFades: 'Music fades and smart transitions',
-        audioFadesDesc: 'In desktop browsers songs fade in and out when they are started by hand, resumed, paused, stopped or sought, and the change to the next song no longer stops; how is set under Transition between songs.',
+        audioFadesDesc: 'In desktop browsers songs fade in and out when they are started by hand, resumed, paused, stopped or sought, and changing songs (on its own or by hand) no longer stops; how is set under Transition between songs.',
         transitionMode: 'Transition between songs',
         transitionAuto: 'Auto (recommended): seamless within an album, a crossfade between other songs, a quiet end handed over early',
         transitionCrossfade: 'Crossfade: every change crosses over the length below',
@@ -113,6 +125,30 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
             tryApplyLang(view);
         });
 
+        // the grain's number beside its slider
+        var grain = view.querySelector('#grainStrength'), grainOut = view.querySelector('#grainStrengthValue');
+        function showGrain() { if (grain && grainOut) grainOut.textContent = grain.value; }
+        if (grain) grain.addEventListener('input', showGrain);
+        // fields that only matter with another one on (and the crossfade length with a mode that crosses) look off
+        function syncDeps() {
+            view.querySelectorAll('[data-depends]').forEach(function (box) {
+                var on = box.getAttribute('data-depends').split(' ').every(function (key) {
+                    var c = view.querySelector('input[data-key=' + key + ']');
+                    return !c || c.checked;
+                });
+                var modes = box.getAttribute('data-modes'), mode = view.querySelector('#transitionMode');
+                if (on && modes && mode) on = modes.split(' ').indexOf(mode.value || 'auto') >= 0;
+                box.classList.toggle('bte-off', !on);
+            });
+        }
+        view.addEventListener('change', syncDeps);
+        view.querySelectorAll('.bte-chip').forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                var card = view.querySelector('#' + chip.getAttribute('data-target'));
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
         view.addEventListener('viewshow', function () {
             tryApplyLang(view);
             loading.show();
@@ -125,9 +161,18 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                 view.querySelector('#netEaseSpacing').value = config.NetEaseSpacingMs || 1500;
                 view.querySelector('#crossfadeSeconds').value = config.CrossfadeSeconds == null ? 6 : config.CrossfadeSeconds;
                 view.querySelector('#transitionMode').value = config.TransitionMode || 'auto';
+                if (grain) grain.value = config.GrainStrength == null ? 20 : config.GrainStrength;
+                showGrain();
+                syncDeps();
                 view.querySelector('#netEaseCookie').value = config.NetEaseCookie || '';
                 loading.hide();
             });
+            // the version in the heading
+            ApiClient.getInstalledPlugins().then(function (list) {
+                var id = pluginId.replace(/-/g, ''), me = (list || []).filter(function (p) { return String(p.Id).replace(/-/g, '').toLowerCase() === id; })[0];
+                var v = view.querySelector('#bteVersion');
+                if (me && v) v.textContent = 'v' + me.Version;
+            }, function () { });
         });
 
         view.querySelector('.betterTheEmbyConfigForm').addEventListener('submit', function (e) {
@@ -149,6 +194,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                 var crossfade = parseInt(form.querySelector('#crossfadeSeconds').value, 10);
                 config.CrossfadeSeconds = isNaN(crossfade) ? 6 : Math.max(0, Math.min(12, crossfade));
                 config.TransitionMode = form.querySelector('#transitionMode').value || 'auto';
+                if (grain) config.GrainStrength = Math.max(0, Math.min(100, parseInt(grain.value, 10) || 0));
                 config.NetEaseCookie = form.querySelector('#netEaseCookie').value.trim();
                 ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);
