@@ -21,6 +21,8 @@
         // the player's moving background (flowFrame), over the cover's gradient
         '#albumtint-flow{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity ' + FADE_MS + 'ms ease}',
         'html.albumtint-osd #albumtint-flow.albumtint-on{opacity:1}',
+        // the canvas draws the player cover's halo itself (flowHalo): two big soft box-shadows showed rings of 8-bit steps
+        'html.albumtint-osd.albumtint-flowglow .view-videoosd-videoosd .albumtint-cover{box-shadow:0 0 0 1px rgba(255,255,255,.08)!important;transition:none!important}',
         // film grain over the player's background (grainTile): a grey noise tile at one texel to a screen pixel, blended
         // with overlay so it leaves the colours as they are on average; ten jumps a second, still with reduced motion.
         // It also breaks up the 8-bit steps of the dark gradients, which the upscaled canvas can't dither itself.
@@ -228,8 +230,12 @@
         var floor = { h: main.h, s: main.s * 0.8, l: clamp(main.l * 0.45, 0.04, 0.12) };
         var vivid = colors.slice(0, 3).sort(function (a, b) { return b.s - a.s; })[0];
         var accent = vivid.s < 0.15 ? { h: 0, s: 0, l: 0.85 } : { h: vivid.h, s: clamp(vivid.s, 0.45, 0.85), l: 0.72 };
+        var white = colors[0].s < 0.12, light = colors[0].l > 0.75, hue = { h: colors[0].h, s: clamp(colors[0].s, 0.35, 0.7) };
         return {
             main: main,
+            // the halo's two layers as numbers (rgb + alpha), for the canvas
+            glowN: white ? [1, 1, 1, light ? 0.11 : 0.17] : hslToRgb({ h: hue.h, s: hue.s, l: 0.78 }).concat(0.26),
+            glowSoftN: white ? [1, 1, 1, light ? 0.06 : 0.08] : hslToRgb({ h: hue.h, s: hue.s, l: 0.72 }).concat(0.12),
             background: [
                 'radial-gradient(110% 80% at 12% 0%,' + hsl(glow, 0.95) + ' 0%,' + hsl(glow, 0) + ' 62%)',
                 'radial-gradient(90% 70% at 92% 18%,' + hsl(second, 0.85) + ' 0%,' + hsl(second, 0) + ' 60%)',
@@ -1355,6 +1361,7 @@
     var FLOW_FS = [
         '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
         'uniform vec2 res;uniform float t;uniform vec3 c[5];uniform vec3 d[5];uniform float w;uniform vec2 o;',
+        'uniform vec4 bx;uniform float br;uniform vec4 g1;uniform vec4 g2;uniform vec3 gs;',
         'void main(){',
         'vec2 uv=gl_FragCoord.xy/res;float a=res.x/res.y;vec2 p=vec2(uv.x*a,uv.y);',
         'p+=.14*vec2(sin(p.y*2.1+t*.23),cos(p.x*1.7-t*.19));',
@@ -1372,6 +1379,12 @@
         'col=mix(cn,co,smoothstep(fr-.45,fr+.05,r));',
         'col+=.06*(cn+.1)*exp(-(r-fr)*(r-fr)/.02)*sin(3.14159*w);}',
         'col*=1.-.3*distance(uv,vec2(.5,.6));',
+        // the cover's halo (bx: its box in canvas pixels, br: corner radius): the CSS box-shadows it replaces, 0 0 22px
+        // and 0 0 56px 8px, as a rounded box blurred by a Gaussian (sigma half the blur; erfc as a logistic)
+        'if(bx.z>bx.x){vec2 cc=(bx.xy+bx.zw)*.5,hs=(bx.zw-bx.xy)*.5,q=abs(gl_FragCoord.xy-cc)-(hs-br);',
+        'float dd=length(max(q,0.))+min(max(q.x,q.y),0.)-br;',
+        'col=mix(col,g2.rgb,g2.a/(1.+exp(1.702*(dd-gs.z)/gs.y)));',
+        'col=mix(col,g1.rgb,g1.a/(1.+exp(1.702*dd/gs.x)));}',
         // triangular dither of about 1.5 8-bit steps, new every frame, against bands in the dark gradients
         'vec2 g=gl_FragCoord.xy+fract(t*7.13)*vec2(97.,57.);',
         'col+=(fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453)+fract(sin(dot(g,vec2(39.3468,11.1353)))*24634.6345)-1.)*1.5/255.;',
@@ -1407,11 +1420,18 @@
         gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
         cv.id = 'albumtint-flow';
         cv.setAttribute('aria-hidden', 'true');
-        cv.addEventListener('webglcontextlost', function () { if (flow) cancelAnimationFrame(flow.frame); cv.remove(); flow = false; });
+        cv.addEventListener('webglcontextlost', function () {
+            if (flow) cancelAnimationFrame(flow.frame);
+            cv.remove();
+            flow = false;
+            root.classList.remove('albumtint-flowglow');
+        });
         function u(name) { return gl.getUniformLocation(prog, name); }
         flow = {
             cv: cv, gl: gl, ures: u('res'), ut: u('t'), uc: u('c'), ud: u('d'), uw: u('w'), uo: u('o'),
-            cur: null, old: null, wave: 1, waveAt: 0, origin: [0.3, 0.55], on: false, frame: 0, last: 0, clock: 60 + Math.random() * 300
+            ubx: u('bx'), ubr: u('br'), ug1: u('g1'), ug2: u('g2'), ugs: u('gs'),
+            cur: null, old: null, glow: null, glowOld: null, wave: 1, waveAt: 0, origin: [0.3, 0.55], on: false, frame: 0, last: 0,
+            clock: 60 + Math.random() * 300
         };
         return flow;
     }
@@ -1438,18 +1458,38 @@
         gl.uniform3fv(f.ud, f.old);
         gl.uniform1f(f.uw, flowEase(f.wave));
         gl.uniform2f(f.uo, f.origin[0], f.origin[1]);
+        // the cover's halo where the cover is now (it moves with the panels), in the new cover's colours as the wave goes
+        var box = f.glow && flowHalo(), sx = w / Math.max(1, innerWidth);
+        if (box) {
+            var e = flowEase(f.wave), g1 = flowMix(f.glowOld[0], f.glow[0], e), g2 = flowMix(f.glowOld[1], f.glow[1], e);
+            gl.uniform4f(f.ubx, box.left * sx, (innerHeight - box.bottom) * sx, box.right * sx, (innerHeight - box.top) * sx);
+            gl.uniform1f(f.ubr, coverRadius(box.width) * sx);
+            gl.uniform4f(f.ug1, g1[0], g1[1], g1[2], g1[3]);
+            gl.uniform4f(f.ug2, g2[0], g2[1], g2[2], g2[3]);
+            gl.uniform3f(f.ugs, 11 * sx, 28 * sx, 8 * sx);
+        } else gl.uniform4f(f.ubx, 0, 0, 0, 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function flowShow(on) {
         if (!flow) return;
         flow.on = on;
         flow.cv.classList.toggle('albumtint-on', on && !!flow.cur);
+        root.classList.toggle('albumtint-flowglow', on && !!flow.cur);
         if (!on) { cancelAnimationFrame(flow.frame); flow.frame = 0; }
         else if (flow.cur && !flow.frame) { flowAttach(); flow.last = 0; flow.frame = requestAnimationFrame(flowFrame); }
     }
+    function flowMix(a, b, e) { return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e]; }
+    // the player's cover, for its halo (none while a copy of it flies between the page and the player)
+    function flowHalo() {
+        if (root.classList.contains('albumtint-hide-osdcover')) return null;
+        var el = document.querySelector('.view-videoosd-videoosd:not(.hide) .albumtint-cover');
+        var r = el && el.getBoundingClientRect();
+        return r && r.width > 8 ? r : null;
+    }
     // the middle of the player's cover, in the canvas' terms (y up)
     function flowOrigin() {
-        var img = document.querySelector('.view:not(.hide) .osdRemoteControlImageCardContent, .view:not(.hide) .osdRemoteControlImageCardBox');
+        var img = document.querySelector('.view-videoosd-videoosd:not(.hide) .albumtint-cover') ||
+            document.querySelector('.view:not(.hide) .osdRemoteControlImageCardContent, .view:not(.hide) .osdRemoteControlImageCardBox');
         var r = img && img.getBoundingClientRect();
         if (!r || !r.width || !innerWidth || !innerHeight) return [0.3, 0.55];
         return [(r.left + r.width / 2) / innerWidth, 1 - (r.top + r.height / 2) / innerHeight];
@@ -1464,10 +1504,15 @@
             if (!flowInit()) { if (flow === null) flowUrl = null; return; }
             var tgt = new Float32Array(15);
             s.flow.forEach(function (c, i) { tgt.set(c, i * 3); });
+            var glow = [s.glowN, s.glowSoftN];
             if (!flow.cur || reduceMotion || !root.classList.contains('albumtint-osd')) {
                 flow.cur = flow.old = tgt;
+                flow.glow = flow.glowOld = glow;
                 flow.wave = 1;
             } else {
+                var ge = flowEase(flow.wave);
+                flow.glowOld = [flowMix(flow.glowOld[0], flow.glow[0], ge), flowMix(flow.glowOld[1], flow.glow[1], ge)];
+                flow.glow = glow;
                 // what is on screen now (roughly, while a change is still under way) gives way to the new cover's colours
                 var e = flowEase(flow.wave), old = new Float32Array(15);
                 for (var i = 0; i < 15; i++) old[i] = flow.old[i] + (flow.cur[i] - flow.old[i]) * e;
