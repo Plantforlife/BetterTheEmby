@@ -1,202 +1,297 @@
 # BetterTheEmby
 
-**English** · [中文](README.zh-CN.md)
+**中文** · [English](README.en.md)
 
-A server plugin that gives the Emby 4.9 web client a modern look and the things it is missing: Apple-TV-style home and detail pages, Apple-Music-style album colours and lyrics with a flowing player background, fades and smart transitions between songs, smooth motion, simpler library tabs, title and pinyin search, and artist and album facts from NetEase Cloud Music and Apple Music.
+一个 Emby 服务器插件，让 Emby 4.9 自带的网页端换上现代化的外观，并补上它缺少的功能：
+- Apple TV 式的首页和详情页
+- Apple Music 式的专辑配色和歌词，播放器背景随封面颜色流动
+- 歌曲淡入淡出与智能过渡
+- 流畅的动画
+- 精简的媒体库标签
+- 按标题和拼音搜索
+- 从网易云音乐和 Apple Music 补全艺人与专辑资料
 
-![The home page: a banner with the title logo, its blurred art behind the page, and the libraries](docs/images/home.jpg)
-
-<p align="center">
-  <img src="docs/images/movie.jpg" width="49%" alt="A film's detail page with its backdrop, logo and version, audio and subtitle pickers">
-  <img src="docs/images/album.jpg" width="49%" alt="An album page in the colours of its cover">
-</p>
-
-Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles and scripts to Emby's own web client, so nothing in Emby's installation is edited by hand and no separate front end is deployed. Every part can be turned off in the plugin's settings page.
-
-> Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
-
-## Status in 1.0.4
-
-| Part | Status |
-|---|---|
-| Desktop: home, details, libraries, search, video player | Finished |
-| Music: album colours, lyrics, the player's flowing background, fades and transitions | Finished |
-| Metadata from NetEase Cloud Music and Apple Music | Finished |
-| **Phone layout** | In development, off by default: phones keep Emby's own pages |
-| **Music library: artist pages** (the Artists tab and an artist's page) | In development |
-| **The Series tab** | In development |
-
-## Features
-
-### Look and motion (Modern UI)
-
-<p align="center"><img src="docs/images/motion.gif" width="100%" alt="Opening a film from the home page: the detail page rises in over the blurred art"></p>
-
-- **Home and libraries**: a full-width banner with the title logo, rating, overview and Play / Details / Favorite. The page behind it is the banner's picture, blurred, so the banner fades into its own art. With a mouse, the art follows the card you rest on.
-- **Detail pages**: a full-width backdrop with parallax, the title logo in place of the title, the poster and lines of text coming in one after another. A show, its seasons and episodes share one backdrop that stays put between them.
-- **Cards**: lift and lean toward the pointer with a soft glare; a click flies the poster to the detail page and back.
-- **Chrome**: frosted-glass header and menus, a pill that slides to the active tab, one highlight that slides through the drawer.
-- **Library tabs**: content slides in from the selected tab's side, including first visits to Series and soundtrack categories. Switching again cancels the preceding motion.
-- **Video player**: softer gradients, a bolder seek bar, glass buttons; Skip Intro slides in.
-- "Reduce motion" in the system turns all motion off.
-
-<p align="center"><img src="docs/images/series.jpg" width="80%" alt="A show's detail page"></p>
-
-### Music (Album Tint)
+![首页：带标题 Logo 的横幅，页面背景是横幅图的模糊版，下面是各个媒体库](docs/images/home.jpg)
 
 <p align="center">
-  <img src="docs/images/player.jpg" width="49%" alt="The full-screen player with Apple-Music-style lyrics">
-  <img src="docs/images/player-flow.gif" width="49%" alt="The player's background flowing in the cover's colours">
+  <img src="docs/images/movie.jpg" width="49%" alt="电影详情页：背景大图、Logo，以及版本、音频、字幕选择">
+  <img src="docs/images/album.jpg" width="49%" alt="专辑页随封面取色">
 </p>
-<p align="center"><sub>The player with its lyrics, and its background flowing in the cover's colours (the GIF runs at twice the speed).</sub></p>
-<p align="center"><img src="docs/images/cover-change.gif" width="80%" alt="Next by hand: the songs cross and the new cover's colours spread from the cover"></p>
-<p align="center"><sub>Next by hand: the songs cross, and the new cover's colours spread from the cover over the screen.</sub></p>
 
-- The album page, the full-screen player and the now-playing bar take the album cover's colours.
-- **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water under a light film grain whose strength is a setting; when the song changes, the new cover's colours spread from the cover over the screen (WebGL, drawn only while the player shows; still with "Reduce motion").
-- **Fades and smart transitions** (desktop browsers): a song fades in when started by hand or resumed and out when paused, stopped or changed, and a seek dips for a moment. Songs that follow each other don't stop in between: a second player goes on with the end of the old song while Emby loads the next. Changing songs by hand crosses too (at most 2 seconds). *Auto* joins the next track of the same album seamlessly (timed by how long Emby takes to start a song, measured on every change), crosses into other songs (6 seconds by default) and hands an end that fades out or falls silent over early; *Crossfade*, *Gapless* and *Off* can be picked on the settings page.
-- Phones and desktops use the same cover sample; album gradients keep inherited artist artwork out.
-- Apple-Music-style covers and lyrics: the current line glows, the others blur with distance, the list glides; bilingual LRC lines are kept together. Point at a line to see its time and click to jump there.
-- Desktop lyrics and queue panels continue from their current position when switched mid-animation. Opening or closing one glides the cover, timeline and buttons to their new place with it.
-- The desktop now-playing bar is a docked frosted-glass player (track, transport with a slim progress bar between elapsed time and duration in the album's colour, shuffle, repeat, volume and queue).
-- The cover flies between the now-playing bar or album page and the player.
+全部功能都在一个插件 `BetterTheEmby.dll` 里。插件在服务器启动时把样式和脚本注入 Emby 自带的网页端，不需要手动改 Emby 的安装文件，也不需要另外部署前端。每一项功能都可以在插件设置页里关掉。
 
-### Libraries
+> 需要 **Emby Server 4.9.5.0**。插件依赖这个版本网页端的结构，建议把镜像固定在 `emby/embyserver:4.9.5.0`。
 
-<p align="center"><img src="docs/images/library.jpg" width="80%" alt="A film library with its tabs and the pinyin A–Z index"></p>
+## 1.0.4 的完成情况
 
-| Library | Tabs |
+| 部分 | 状态 |
 |---|---|
-| Movies / TV | Shows or films · Suggestions · Favorites · **Series** (in development) |
-| Music | Albums · **Artists** (in development) |
-| Music libraries you list in *Folder tabs* | one tab per folder, plus an optional "all" tab |
+| 电脑端：首页、详情页、媒体库、搜索、视频播放器 | 已完成 |
+| 音乐：专辑配色、歌词、播放器流动背景、淡入淡出与过渡 | 已完成 |
+| 网易云音乐、Apple Music 元数据 | 已完成 |
+| **手机布局** | 开发中，默认关闭：手机显示 Emby 原版页面 |
+| **音乐库的艺人页**（「艺人」标签和艺人详情页） | 开发中 |
+| **「系列」标签** | 开发中 |
 
-- **Series** (in development in 1.0.4): built from Emby collections. Put the shows and films of one franchise into a collection and they appear in release order, with cover, years, genres and overview. The cover transitions into collection details and back like a normal card.
-- **Artists** (in development in 1.0.4): one row per artist: photo, name, album count and genres, biography, and albums.
-- **Artist pages** (in development in 1.0.4): photo, a blurred tint and an *About* card with the full biography. An artist without a biography is looked up when an administrator opens the page.
-- **Folder tabs**: for a music library organised in folders (soundtracks by game version, by region…). Each tab shows one folder's albums in folder order (numbers by value, Chinese by pinyin), as wide tiles with their first tracks. An optional title prefix is also omitted in that library's home album rows. See [the format](docs/TECHNICAL.md#folder-tabs).
-- **A–Z index**: the letter bar beside a library grid shows pinyin initials A–Z instead of Chinese characters, and every letter is there (Emby lists at most 27 characters).
-- **Short version names**: a detail page's *Version* picker shows what comes after the first " - " of each name, so `天气之子 - 4K BluRay-Remux … - Xcat` reads `4K BluRay-Remux … - Xcat`: the title in front is already the page's heading.
-- Video detail selectors and their desktop menus share the artwork's rounded corners. The selected entry keeps a light-grey background and a dot; its highlight fills the menu without inset strips.
+## 功能
 
-### Search
+### 外观与动画（Modern UI）
 
-<p align="center"><img src="docs/images/search.jpg" width="80%" alt="Typing liulang finds 流浪地球 and 流浪地球2"></p>
-<p align="center"><sub>Pinyin: <code>liulang</code> finds 流浪地球 and 流浪地球2.</sub></p>
+<p align="center"><img src="docs/images/motion.gif" width="100%" alt="从首页打开一部电影：详情页在模糊背景上浮现"></p>
 
-- Lists **Shows, Movies, Albums and Album artists**. Albums match their title or album artist; **Episodes / Songs appear only when their own name matches**. Searching a show's name no longer lists all of its episodes.
-- **Pinyin**: full pinyin or initials (`gdyg` and `guduyaogun` both find 孤独摇滚), with n and l treated alike.
-- Fast: titles and album artists are cached per library and matched in the browser; a later search costs at most two server requests.
-- The drawer's search box suggests the same results and opens the search page on Enter.
+- **首页和媒体库**：
+  - 顶部是全宽横幅，显示标题 Logo、评分、简介，以及播放、详情、收藏按钮。
+  - 页面背景是横幅当前那张图的模糊版，横幅底部无缝融进去。
+  - 鼠标停在卡片上时，背景换成那部作品。
+- **详情页**：
+  - 全宽背景大图带视差，标题换成 Logo，海报和各行文字依次浮现。
+  - 剧集、季、单集共用一张背景图，切换时背景不动。
+- **卡片**：悬停时抬起，并朝指针倾斜、带高光；点击后海报飞到详情页，返回时再飞回来。
+- **界面外壳**：毛玻璃顶栏和菜单，标签栏用滑动的选中块，侧边栏只有一块会滑动的高光。
+- **顶部分类**：内容按所选标签的左右方向滑入，系列和原声子分类首次进入时也有过渡；快速切换会取消前一次动画。
+- **视频播放器**：更柔和的渐变、加粗的进度条、毛玻璃按钮；跳过片头按钮从下方滑入。
+- 系统开启「减少动态效果」时，所有动画都会关闭。
 
-### Phones
+<p align="center">
+  <img src="docs/images/home-rows.jpg" width="49%" alt="首页往下的分区：最新专辑、最新动画">
+  <img src="docs/images/series.jpg" width="49%" alt="剧集详情页">
+</p>
+<p align="center"><sub>首页往下是各个媒体库的分区 · 剧集详情页，标题换成 Logo</sub></p>
+<p align="center">
+  <img src="docs/images/movie-more.jpg" width="49%" alt="电影详情往下：演职人员和其他类似">
+  <img src="docs/images/season.jpg" width="49%" alt="整季的单集列表">
+</p>
+<p align="center"><sub>详情页往下是演职人员和相似作品 · 一季的单集列表</sub></p>
+<p align="center"><img src="docs/images/movie-picker.jpg" width="80%" alt="音频选择菜单"></p>
+<p align="center"><sub>音频、字幕、版本的选择菜单，圆角与封面一致，选中项带圆点</sub></p>
 
-> **In development in 1.0.4, and off by default.** Phones keep Emby's own pages, with the external player, Open in and pinyin search still working. **Phone layout** on the settings page turns on the layout below, which is usable but unfinished.
+### 音乐（Album Tint）
 
-- After Emby's iOS app: pages that run on under Safari's status bar and toolbar, a fixed header with search on the right that gets a band once the page scrolls (no tab bar), compact rows with a blue 更多, and details drawn as a layer at the top of the page: artwork behind the header fading into a page tinted from it, the centred logo, facts, a blue 继续 16:04 / 播放 pill and small round buttons.
-- On a show, the episode row picks what Play plays: the selected episode's name, date and outline follow, and the pill switches between 继续 and 播放.
-- Round buttons on details for played, favourite, Open in, version, audio track and subtitles (the choice goes to Play), and a version panel listing each version's size, bit rate, resolution and codec; ⋯ in the header opens Emby's menu. Further down come the stills, and once Play scrolls away a small Play stays in the header. A library keeps its views, sort and filter in a ⋯ menu; a season opens as a plain episode list, a person as a grid of their films and shows.
-- A details page slides in from the right over the page it was opened from; going back returns to where you were. Pages appear once, in their final shape, with no blurred layers or effects tied to scrolling.
-- On the music player the big cover morphs into the small one beside the title and back; the now-playing bar is a floating mini player; smaller lyrics and translations fit whole phrases.
+<p align="center">
+  <img src="docs/images/player.jpg" width="49%" alt="全屏播放器和 Apple Music 式歌词">
+  <img src="docs/images/player-flow.gif" width="49%" alt="播放器背景随封面颜色流动">
+</p>
+<p align="center"><sub>全屏播放器和歌词；背景取封面的颜色缓缓流动（GIF 为 2 倍速）。</sub></p>
+<p align="center">
+  <img src="docs/images/player-queue.jpg" width="49%" alt="播放器的播放队列">
+  <img src="docs/images/nowplaying-bar.jpg" width="49%" alt="专辑页底部停靠的毛玻璃播放条">
+</p>
+<p align="center"><sub>播放队列 · 电脑端底部停靠的毛玻璃播放条（进度条取专辑封面的颜色）</sub></p>
+<p align="center"><img src="docs/images/cover-change.gif" width="80%" alt="手动切到下一首：两首歌交叉过渡，新封面的颜色从封面处铺开"></p>
+<p align="center"><sub>手动切到下一首：两首歌交叉过渡，新封面的颜色从封面处向整个屏幕铺开。</sub></p>
 
-These work on phones with or without the phone layout:
+- 专辑页、全屏播放器和底部播放条随专辑封面取色。
+- **流动背景**：全屏播放器里，从封面取出的五种颜色像水下的光一样慢慢流动、交融，上面叠一层很轻的胶片颗粒（强度可在设置里调）；换歌时新封面的颜色从封面处向整个屏幕铺开（WebGL，只在播放器显示时绘制；开启「减少动态效果」时为静止画面）。
+- **淡入淡出与智能过渡**（电脑浏览器）：
+  - 手动开始和继续时淡入，暂停、停止和手动换歌时淡出，拖动进度时短暂压低音量。
+  - 自动换歌时不再停顿：上一首的结尾由第二个播放器接着放，同时 Emby 加载下一首。
+  - 手动切歌（下一首、上一首、点队列或列表里的歌）同样交叉过渡，最长 2 秒。
+  - 「自动」模式：同一张专辑的下一首无缝衔接（按每次实测的 Emby 加载时间提前交接），其他歌曲交叉过渡（默认 6 秒），片尾渐弱或静音时提前接上下一首；也可以在设置页选「交叉过渡」「无缝」或「关闭」。
+- 手机与电脑使用同一张封面样本取色，专辑渐变背景不再混入继承的艺人图。
+- Apple Music 式的封面和歌词：
+  - 当前行发光，其余行按距离模糊，滚动平滑。
+  - 双语 LRC 歌词按组显示。
+  - 鼠标指到某一行会显示它的时间，点击即跳转。
+- 在播放条或专辑页和播放器之间切换时，封面会飞过去。
+- 开关歌词或播放队列时，电脑端封面、进度条和按钮随面板一起滑到新位置。
+- 电脑端底部播放条是一块圆角毛玻璃：左边曲目，中间播放控制和带前后时间的细进度条（颜色取自专辑封面），右边随机、循环、音量和队列。
 
-- **External player on Android** (off by default): videos open in REX Player, mpv or another player installed on the phone, in the version you picked and from where Emby would have started, while the web client keeps its look. Add the web client to the home screen in Chrome to use it like an app.
-- **Open in** (off by default): a detail page button that opens the video in PotPlayer, IINA, Infuse, VLC, mpv, MX Player, nPlayer or another player on this device, with the picked version and subtitles. The player list comes from [embyLaunchPotplayer](https://github.com/bpking1/embyExternalUrl) (MIT).
-- **Real full screen on iPhone**: in Safari, Share → *Add to Home Screen*. Opened from the Home Screen, Emby runs without Safari's bars and the page reaches under the status bar.
+### 媒体库
 
-### Metadata: NetEase Cloud Music and Apple Music
+<p align="center">
+  <img src="docs/images/library.jpg" width="49%" alt="电影库：顶部标签和右侧拼音字母索引">
+  <img src="docs/images/library-tv.jpg" width="49%" alt="动画库">
+</p>
+<p align="center"><sub>电影库（右侧是拼音字母索引） · 动画库</sub></p>
+<p align="center">
+  <img src="docs/images/library-music.jpg" width="49%" alt="音乐库的专辑">
+  <img src="docs/images/folder-tabs.jpg" width="49%" alt="按文件夹分类：原神原声按地区、版本分标签">
+</p>
+<p align="center"><sub>音乐库 · 按文件夹分类：原神原声按地区、版本、角色分成标签</sub></p>
 
-Two metadata providers for music libraries:
-
-- **NetEase Music**: artist biographies and photos; album descriptions, release dates, labels and covers. Strict matching (exact name or a NetEase alias); a refresh only fills empty fields.
-- **Apple Music** (public iTunes Search API): album release dates, genres, labels and 1200 px covers for what NetEase doesn't have. Traditional/simplified variants of a title match, together with the artist and year.
-
-NetEase limits how often it answers. The plugin paces its lookups (1.5 s apart by default) and pauses after a refusal; the rest is filled on later refreshes. See [NetEase](docs/TECHNICAL.md#netease-cloud-music-metadata-neteasecs) for the optional signed-in session and the opt-in address rotation.
-
-### Faster loading
-
-Emby's web client re-checks about 110 files on every visit. The plugin turns Emby's empty `serviceworker.js` into a cache: a repeat visit makes 7–9 requests, and on mobile-data latency the page shows in about 0.4 s instead of 1.8 s. HTTPS only.
-
-## Install
-
-1. Download `BetterTheEmby.dll` from the [latest release](https://github.com/Plantforlife/BetterTheEmby/releases/latest) (or build it, below).
-2. Copy it into Emby's plugin folder: `<emby-config>/plugins/`.
-3. Restart Emby, then reload the browser (Ctrl+F5).
-
-Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/TECHNICAL.md#upgrading-from-albumtint).
-
-### Turn on the metadata providers
-
-1. **Dashboard → Libraries**, edit your music library. Under *Music Artists* and *Music Albums*, tick **NetEase Music** in the metadata and image downloaders and move it to the top; under *Music Albums*, also tick **Apple Music** and put it second.
-2. On the library, choose **Refresh metadata → Search for missing metadata**, with *Replace existing images* unticked, so only empty fields are filled.
-3. If an artist was matched wrongly, use **Identify** on it and pick the right NetEase candidate.
-
-## Settings
-
-**Dashboard → Advanced → BetterTheEmby** (or Plugins → BetterTheEmby → Settings): one card per part, with a jump bar at the top. Changes apply after the web client reloads.
-
-<p align="center"><img src="docs/images/settings.png" width="70%" alt="The settings page: a card per part, here Look and Music"></p>
-
-| Group | Settings |
+| 媒体库 | 标签 |
 |---|---|
-| Look | Modern UI · Phone layout (off by default) · Web client cache |
-| Music | Album colours and lyrics · Film grain on the background (20) · Music fades and smart transitions · Transition between songs (Auto, Crossfade, Gapless, Off) · Crossfade length (6 s) |
-| Libraries | Simpler tabs · Series tab · Artists tab · Folder tabs (JSON) · Short version names |
-| Playback | External player on Android (off by default) · Package of the external player · Open in button (off by default) |
-| Search | Title search · Pinyin search · Pinyin A–Z index |
-| NetEase | Pause between lookups · Rotate client address (off by default) · Cookie (optional) |
+| 电影 / 剧集 | 影片或节目 · 推荐 · 收藏 · **系列**（开发中） |
+| 音乐 | 专辑 · **艺人**（开发中） |
+| 在「按文件夹分类」里配置的音乐库 | 每个文件夹一个标签，可选一个「全部」 |
 
-All settings and their defaults: [docs/TECHNICAL.md](docs/TECHNICAL.md#settings).
+- **系列**（1.0.4 开发中）：数据来自 Emby 的合集。把同一系列的剧集和剧场版放进一个合集，它们就按上映顺序出现在这里，附带封面、年份、类型和简介。点击系列封面或标题进入详情、返回列表时，封面沿用普通卡片的转场。
+- **艺人**（1.0.4 开发中）：每位艺人占一行：照片、名字、专辑数、风格、简介和专辑。
+- **艺人页**（1.0.4 开发中）：
+  - 显示照片、模糊色调背景，以及一块完整简介「关于」。
+  - 还没有简介的艺人，管理员打开页面时会自动去查一次。
+- **按文件夹分类**：
+  - 适合按文件夹整理的音乐库，比如按版本、按地区分的游戏原声。
+  - 每个标签显示一个文件夹里的专辑，按文件夹名排序（数字按大小，中文按拼音），用宽卡片展示，带前几首歌。
+  - 配置的标题前缀也会在首页对应音乐库的专辑卡片中省略。
+  - 配置格式见[技术文档](docs/TECHNICAL.md#folder-tabs)和下面的示例。
+- **字母索引**：媒体库右侧的索引栏显示拼音首字母 A–Z，而不是汉字，而且每个字母都在（Emby 原本最多只列 27 个字）。
+- **简化版本名称**：详情页的「版本」下拉框只显示第一个「 - 」之后的内容，例如 `天气之子 - 4K BluRay-Remux … - Xcat` 显示为 `4K BluRay-Remux … - Xcat`（前面的片名页面标题里已经有了）。
+- 视频详情的下拉框及电脑端选项菜单与封面使用相同圆角；选中项保持浅灰底和圆点，高亮铺满菜单，不留边缘空隙。
 
-## Build
+### 搜索
 
-Requires the .NET SDK (6.0 or later).
+<p align="center">
+  <img src="docs/images/search-suggest.jpg" width="49%" alt="侧栏搜索框输入 yuanshen 时的联想">
+  <img src="docs/images/search.jpg" width="49%" alt="回车后的搜索页：原神的专辑">
+</p>
+<p align="center"><sub>拼音搜索：侧栏输入 <code>yuanshen</code> 就有联想 · 回车打开搜索页，列出原神的专辑</sub></p>
+
+- 列出**节目、电影、专辑和专辑艺人**；专辑按标题或专辑艺人匹配，**单集和单曲只有自己的名字匹配时才出现**。搜剧名不会再把整部剧的每一集都列出来。
+- **拼音**：支持全拼和首字母，`gdyg`、`guduyaogun` 都能搜到「孤独摇滚」，n 和 l 不分。
+- **速度快**：标题和专辑艺人按媒体库缓存，在浏览器里匹配；缓存后一次搜索最多只发两个请求到服务器。
+- 侧边栏搜索框的联想用同一套结果，按回车打开搜索页。
+
+### 手机
+
+> **1.0.4 开发中，默认关闭。** 手机显示 Emby 原版页面，外部播放器、其他播放器按钮和拼音搜索照常可用。在设置页打开「手机布局」后才是下面的样子，可以用，但还没做完。
+
+- 仿 Emby iOS App：页面一直延伸到 Safari 的状态栏和工具栏后面；顶栏固定，页面滚动后才出现底色，右上角是搜索，底部没有导航栏；分区更紧凑，右侧是蓝色「更多」；详情页由插件画在页面顶部：剧照铺到顶栏后面并渐隐进按剧照取色的底色，徽标居中，下面是信息、蓝色「继续 16:04 / 播放」胶囊和一排小圆钮。
+- 剧集页的选集横排决定播放哪一集：选中后集名、日期、白框一起更新，按钮在「继续」和「播放」之间切换。
+- 详情页圆钮：已播放、收藏、其他播放器、版本、音轨、字幕（选择会带到播放），版本面板列出每个版本的大小、码率、分辨率和编码；右上 ⋯ 是 Emby 的条目菜单。往下有剧照栏，播放按钮滑出屏幕后会缩到顶栏里。媒体库的各个标签、排序和筛选收在右上 ⋯ 里；整季页是一列单集，演员页是作品网格。
+- 详情页从右侧推入，旧页面留在下面；返回时回到原来的滚动位置。页面一次画好，不会先闪一下再变样；没有模糊层，也没有跟着滚动的特效。
+- 音乐播放器里大封面会缩成标题旁的小封面（关闭时再放大回去）；底部是悬浮的迷你播放器；歌词和翻译字号更小，给完整句子留出空间。
+
+下面这些不管开不开手机布局，手机上都能用：
+
+- **安卓外部播放器**（默认关闭）：视频用手机上的 REX Player、mpv 等播放器打开，播放所选的版本，从 Emby 本来开始的位置播起，网页端的外观不变。在 Chrome 里「添加到主屏幕」后就能像 App 一样使用。
+- **「其他播放器」按钮**（默认关闭）：详情页多一个按钮，用这台设备上的 PotPlayer、IINA、Infuse、VLC、mpv、MX Player、nPlayer 等打开视频，带上所选的版本和字幕。播放器列表来自 [embyLaunchPotplayer](https://github.com/bpking1/embyExternalUrl)（MIT）。
+- **iPhone 真正全屏**：在 Safari 里点「分享 → 添加到主屏幕」。从主屏幕打开时，Emby 不带 Safari 的地址栏和工具栏，页面一直延伸到状态栏下面。
+
+### 元数据：网易云音乐与 Apple Music
+
+为音乐库提供两个元数据提供者：
+
+- **NetEase Music**：
+  - 补全艺人的简介和照片，以及专辑的简介、发行日期、厂牌和封面。
+  - 匹配很严格：只认完全一致的名字或网易云记录的别名。
+  - 刷新时只补空着的字段。
+- **Apple Music**（iTunes 公开搜索接口）：
+  - 补网易云没有的专辑发行日期、类型、厂牌和 1200px 封面。
+  - 允许繁简异体字匹配，但同时要求艺人一致、年份相近。
+
+网易云会限制查询频率。插件默认每 1.5 秒查一次，被拒后暂停一段时间，剩下的等下次刷新再补。可选的登录 Cookie 和默认关闭的「轮换来源地址」见[技术文档](docs/TECHNICAL.md#netease-cloud-music-metadata-neteasecs)。
+
+### 加载更快
+
+Emby 网页端每次打开都要重新确认约 110 个文件。插件把 Emby 自带的空 `serviceworker.js` 换成一个缓存：
+- 重复访问时，请求数降到 7–9 个。
+- 在手机网络的延迟下，页面出现时间从约 1.8 秒降到约 0.4 秒。
+
+这项只在 HTTPS 下生效。
+
+## 安装
+
+1. 从 [最新 Release](https://github.com/Plantforlife/BetterTheEmby/releases/latest) 下载 `BetterTheEmby.dll`，或者按下文自己编译。
+2. 放进 Emby 的插件目录 `<emby-config>/plugins/`。
+3. 重启 Emby，浏览器按 Ctrl+F5 刷新。
+
+从旧版 *Album Tint & Modern UI*（`AlbumTint.dll`）升级，见[升级说明](docs/TECHNICAL.md#upgrading-from-albumtint)。
+
+### 启用元数据提供者
+
+1. 打开 **控制台 → 媒体库**，编辑音乐库：
+   - 在「音乐艺术家」和「音乐专辑」的元数据下载器、图片下载器里勾选 **NetEase Music**，并拖到第一位。
+   - 在「音乐专辑」里再勾选 **Apple Music**，放第二位。
+2. 在媒体库上选择 **刷新元数据 → 搜索缺少的元数据**，保持「替换现有图片」不勾选，这样只补缺的。
+3. 某位艺人匹配错了，就在该条目上用 **识别**，从 NetEase Music 的候选里选对的那个。
+
+## 设置
+
+**控制台 → 高级 → BetterTheEmby**（或 插件 → BetterTheEmby → 设置）。设置按部分分成卡片，顶部可以快速跳转；保存后网页端刷新一次即生效。
+
+<p align="center">
+  <img src="docs/images/settings.png" width="49%" alt="设置页：外观和音乐">
+  <img src="docs/images/settings-more.png" width="49%" alt="设置页：媒体库、播放、搜索和网易云">
+</p>
+<p align="center"><sub>设置页：每个部分一张卡片</sub></p>
+
+| 分组 | 设置项 |
+|---|---|
+| 外观 | 现代外观 · 手机布局（默认关闭） · 网页缓存 |
+| 音乐 | 专辑配色与歌词 · 背景胶片颗粒（20） · 音乐淡入淡出与智能过渡 · 歌曲间过渡（自动、交叉过渡、无缝、关闭） · 交叉过渡时长（6 秒） |
+| 媒体库 | 精简标签 · 「系列」标签 · 「艺人」标签 · 按文件夹分类（JSON） · 简化版本名称 |
+| 播放 | 安卓上用外部播放器（默认关闭） · 外部播放器的包名 · 「其他播放器」按钮（默认关闭） |
+| 搜索 | 按标题搜索 · 拼音搜索 · 拼音字母索引 |
+| 网易云 | 查询间隔 · 轮换来源地址（默认关闭）· Cookie（可选） |
+
+全部设置项和默认值见[技术文档](docs/TECHNICAL.md#settings)。
+
+### 按文件夹分类的示例
+
+```json
+[
+  {
+    "library": "Genshin OST",
+    "allTab": "全部",
+    "hide": "精选原声带",
+    "stripPrefix": "原神 - ",
+    "shelves": [
+      { "folder": "场景OST", "tab": "地区OST" },
+      { "folder": "版本OST", "tab": "流星的轨迹" },
+      { "folder": "角色OST", "tab": "闪耀的群星" },
+      { "folder": "主题OST", "tab": "珍珠之歌" },
+      { "folder": "EP", "tab": "EP" }
+    ]
+  }
+]
+```
+
+各字段的含义：
+- `library`：媒体库名，也可以写成 `/正则/`。
+- `shelves`：库根目录下的文件夹，以及显示它的标签名。
+- `allTab`：可选，额外加一个「全部」标签。
+- `hide`：可选，名字匹配这个正则的专辑不显示。
+- `stripPrefix`：可选，所有专辑标题共有的前缀，在文件夹标签和首页对应音乐库的专辑卡片中省略，不改动专辑元数据。
+
+## 编译
+
+需要 .NET SDK（6.0 或更新）。
 
 ```bash
-# copy MediaBrowser.Common.dll, MediaBrowser.Controller.dll and MediaBrowser.Model.dll
-# from your Emby server (the container's /system folder) into ./ref/
+# 从 Emby 服务器（容器里的 /system 目录）复制
+# MediaBrowser.Common.dll、MediaBrowser.Controller.dll、MediaBrowser.Model.dll 到 ./ref/
 dotnet build -c Release
-# -> bin/Release/netstandard2.0/BetterTheEmby.dll
+# 输出：bin/Release/netstandard2.0/BetterTheEmby.dll
 ```
 
-The Emby assemblies in `ref/` belong to Emby; they are only for compiling and are not part of this repository.
+`ref/` 里的 Emby 程序集属于 Emby，只用于编译，不包含在本仓库中。
 
-## Turn off and uninstall
+## 关闭与卸载
 
-- **For everyone**: turn parts off in the settings page.
-- **In one browser only**: in the DevTools console, `ModernUI.disable()` / `ModernUI.enable()` and `AlbumTint.disable()` / `AlbumTint.enable()`.
-- **Uninstall**: Dashboard → Plugins → BetterTheEmby → Uninstall. The injected lines and files are removed at once and the browser cache is cleared; reload the page. Removing the DLL by hand: see [docs/TECHNICAL.md](docs/TECHNICAL.md#turn-off--uninstall).
+- **对所有人关闭**：在设置页里关掉对应功能。
+- **只在某个浏览器里关闭**：在开发者工具控制台运行 `ModernUI.disable()` / `ModernUI.enable()`、`AlbumTint.disable()` / `AlbumTint.enable()`。
+- **卸载**：控制台 → 插件 → BetterTheEmby → 卸载。注入的内容立即移除，浏览器缓存也会清掉，刷新页面即可。手动删除 DLL 的做法见[技术文档](docs/TECHNICAL.md#turn-off--uninstall)。
 
-## Project layout
+## 目录结构
 
 ```
-BetterTheEmby.csproj   plugin project (netstandard2.0)
-Plugin.cs              entry point and settings
-WebInjector.cs         adds the web files on start and on saving settings, removes them on uninstall
-NetEase.cs             NetEase Cloud Music metadata and image provider
-AppleMusic.cs          Apple Music album provider (iTunes Search API)
-web/modernui.js        Modern UI: banners, art, motion, library tabs, search, A–Z index, phone layout
-web/modernui.css       Modern UI styles
-web/albumtint.js       album colours, covers, lyrics, player transitions, flowing background, music fades
-web/serviceworker.js   web client cache
-web/pinyin.js          pinyin of CJK characters (loaded when needed)
-web/config.html|.js    the settings page
-docs/TECHNICAL.md      how it all works
-docs/images/           the screenshots in this file
+BetterTheEmby.csproj   插件工程（netstandard2.0）
+Plugin.cs              插件入口和设置项
+WebInjector.cs         启动和保存设置时注入网页资源，卸载时撤销
+NetEase.cs             网易云音乐元数据 / 图片提供者
+AppleMusic.cs          Apple Music 专辑提供者（iTunes 搜索接口）
+web/modernui.js        现代外观：横幅、背景、动画、媒体库标签、搜索、字母索引、手机布局
+web/modernui.css       现代外观的样式
+web/albumtint.js       专辑配色、封面、歌词、播放器转场、流动背景、音乐淡入淡出
+web/serviceworker.js   网页端缓存
+web/pinyin.js          汉字拼音表（按需加载）
+web/config.html|.js    设置页
+docs/TECHNICAL.md      实现细节（英文）
+docs/images/           本文的截图
 ```
 
-## Known limitations
+## 已知限制
 
-- The phone layout, the music library's artist pages and the Series tab are still in development (see [Status](#status-in-104)); the rest of the desktop layout is finished.
-- Music fades and transitions are for desktop browsers: Safari on iOS and Android's browsers may stop Web Audio in the background. Transcoded and HLS streams get fades but no transitions.
-- In Safari on the iPhone a back swipe leaves the page frozen for a few seconds; Emby's web client does it without the plugin too.
-- Made for the web client of Emby 4.9.5.0; other versions may rename the classes it relies on.
-- Works in Emby's bundled web client (browsers, and apps that open the server's web page), not in Emby's native apps.
-- The blurred lyrics, page art and the flowing background use the GPU; very old graphics may stutter.
-- Some details use current CSS (`@starting-style`, `:has()`); older browsers show them without motion.
-- NetEase's and Apple's web endpoints are not official APIs and may change.
+- 手机布局、音乐库的艺人页和「系列」标签还在开发中（见[完成情况](#104-的完成情况)），电脑端其余部分已经完成。
+- 音乐淡入淡出与过渡只在电脑浏览器里生效：iOS 的 Safari 和安卓浏览器在后台可能停掉 Web Audio。转码和 HLS 的音频只有淡入淡出，没有歌曲间过渡。
+- iPhone 的 Safari 里侧滑返回后页面会卡住几秒；不装插件的 Emby 网页端也一样。
+- 只针对 Emby 4.9.5.0 的网页端，其他版本的类名可能有变化。
+- 只作用于 Emby 自带的网页端（浏览器，以及直接打开服务器网页的客户端），不影响 Emby 官方的原生 App。
+- 歌词模糊、页面模糊背景和播放器流动背景会用到 GPU，很老的显卡上可能掉帧。
+- 部分细节依赖较新的 CSS（`@starting-style`、`:has()`），旧浏览器上只是没有动画。
+- 网易云和 Apple 的网页接口不是官方 API，以后可能会变。
 
-## License
+## 许可
 
-[MIT](LICENSE). Not affiliated with Emby, NetEase Cloud Music or Apple. The screenshots show the author's own library; the films, shows and albums in them belong to their owners.
+[MIT](LICENSE)。本项目与 Emby、网易云音乐、Apple 均无关联。截图来自作者自己的媒体库，其中的影视和专辑归各自的版权方所有。

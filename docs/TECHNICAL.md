@@ -1,6 +1,6 @@
 # BetterTheEmby — technical notes
 
-[README](../README.md) · [中文说明](../README.zh-CN.md)
+[中文说明](../README.md) · [English README](../README.en.md)
 
 A server plugin for Emby 4.9.5.0 that restyles and extends the bundled web client. Its parts:
 
