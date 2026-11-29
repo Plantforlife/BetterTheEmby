@@ -2,6 +2,10 @@
 
 [中文](CHANGELOG.md) · **English**
 
+## Unreleased
+
+- Music transitions: *Auto* and *Crossfade* now tell a fade-out at the end of a song and skip it to the next song, also the next track of the same album (before, only a silent end was skipped and a fade-out played to the end). They go by the level of the song's last 3 seconds or so: falling on for about 2.5 seconds to 6 dB or more under the song's usual level, or 20 dB or more under it. A part that gets quieter or a dip that comes back up doesn't count. Once a fade is found the next song comes in within 0.3 seconds and the old one is gone in 1.5 seconds. It is only skipped in a song's last tenth, so the song still counts as played. *Gapless* keeps fade-outs.
+
 ## 1.0.4.2 — 2026-11-29
 
 A security fix; everyone should update.

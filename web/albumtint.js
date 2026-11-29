@@ -1540,12 +1540,13 @@
     //    (how long Emby takes to start the next song is measured on every change and kept for the browser); the next
     //    song comes in at once and the tail's last moment fades;
     //  - another song: a crossfade over CrossfadeSeconds with equal-power curves (sine against cosine);
-    //  - an end that fades out or falls silent (the old song's level from an analyser, the player's volume taken out,
-    //    below -42 dB for 1.2 s in its last tenth): handed over at once, skipping the silence; the next song is up
-    //    within 0.3 s.
+    //  - an end that fades out (fxFading: the old song's level keeps falling for 2.5 s, or is 20 dB under its usual
+    //    level) or falls silent (below -42 dB for 1.2 s): handed over at once in its last tenth, the
+    //    fade or the silence skipped, also within an album; the next song is up within 0.3 s, the old one gone in 1.5 s.
+    //    The level comes from an analyser, the player's volume taken out.
     // A song changed by hand (next, previous, one from the queue or a list) crosses too (fxManual): the tail goes on with
     // the old song while Emby starts the new one, over at most 2 s.
-    // 'crossfade' crosses every change, 'gapless' only joins the songs (no crossing, no silence skipped), 'off' leaves
+    // 'crossfade' crosses every change, 'gapless' only joins the songs (no crossing, no fade or silence skipped), 'off' leaves
     // Emby's changes alone. A song that follows the last one on its own starts at full level (a fade-in would sound like
     // a pause). Nothing with repeat one, before 90% of a song (so it still counts as played), for songs under 30 s, or for
     // streams the tail can't seek to the same place (HLS, transcoding).
@@ -1579,7 +1580,7 @@
             an.connect(gain);
             gain.connect(fxCtx.destination);
             fx = { el: el, gain: gain, an: an, buf: new Float32Array(an.fftSize), timer: 0, pend: 0, quiet: 0, skip: null, tail: null, tailEl: null,
-                load: fxLoadSaved(), endedAt: 0, auto: false };
+                load: fxLoadSaved(), endedAt: 0, auto: false, lv: [], body: null, hist: [], fall: 0, fallLast: 0, deep: 0 };
             return true;
         } catch (e) {
             console.warn('[AlbumTint] music fades unavailable', e);
@@ -1622,7 +1623,7 @@
     function fxEvent(e) {
         var el = e.target;
         if (!el || !el.classList || !el.classList.contains('mediaPlayerAudio')) return;
-        if (e.type === 'timeupdate') { if (fx && fx.el === el) fxTick(); return; }
+        if (e.type === 'timeupdate') { if (fx && fx.el === el) { fxSample(); fxTick(); } return; }
         if (!fxRoute(el)) return;
         var tail = fx.tail;
         if (e.type === 'ended') {
@@ -1633,6 +1634,9 @@
             if (tail && !tail.handed) fxEndTail(0);
             fxIdle();
             fx.quiet = 0;
+            fx.lv = [];
+            fx.body = null;
+            fxFadeReset();
             fx.auto = !!(fx.tail && fx.tail.handed) || Date.now() - fx.endedAt < 4000;
             fxRamp(fx.gain, fx.auto && !fx.tail ? 1 : 0, 0);
         } else if (e.type === 'playing') {
@@ -1640,6 +1644,7 @@
             else if (!tail) fxRamp(fx.gain, 1, fx.auto ? 0 : 0.3);
             fx.auto = false;
         } else if (e.type === 'seeking') {
+            fxFadeReset();
             if (!el.paused && !tail) fxRamp(fx.gain, 0, 0.03);
         } else if (e.type === 'seeked') {
             if (tail && tail.handed && !tail.crossing && !el.paused) fxCross(tail);
@@ -1647,21 +1652,64 @@
         }
     }
     function fxIdle() { if (fx && fx.timer) { clearInterval(fx.timer); fx.timer = 0; } }
+    // the song's level over the last 40 ms or so in dB, without the player's volume
+    function fxLevel(el) {
+        fx.an.getFloatTimeDomainData(fx.buf);
+        for (var i = 0, sum = 0; i < fx.buf.length; i++) sum += fx.buf[i] * fx.buf[i];
+        return 10 * Math.log10(sum / fx.buf.length + 1e-10) - 20 * Math.log10(Math.max(el.volume, 0.01));
+    }
+    // how the song sounds before its end, for telling a fade-out from it: a level about 4 times a second
+    function fxSample() {
+        var el = fx.el;
+        if (fx.tail || el.paused || el.seeking || el.muted || el.currentTime < 5 || el.duration - el.currentTime <= 22 || fx.lv.length > 5000) return;
+        fx.lv.push(fxLevel(el));
+    }
+    // its usual level: the median of those samples, silence left out (none before 10 s of the song were heard)
+    function fxBody() {
+        var v = fx.lv.filter(function (x) { return x > -60; }).sort(function (a, b) { return a - b; });
+        return v.length < 40 ? NaN : v[v.length >> 1];
+    }
+    function fxFadeReset() { fx.hist = []; fx.fall = 0; fx.fallLast = 0; fx.deep = 0; }
+    // A fade-out, from the levels of the last 3 s (one per tick): the medians of six 0.4 s stretches, 0.5 s apart, each
+    // 0.6 dB or more under the one before, 5 dB or more in all, the last 6 dB or more under the song's usual level; or
+    // the level 20 dB or more under it for 0.6 s. A drop into a quieter part falls for a moment and then stays, a dip
+    // comes back up; neither falls on for 2.5 s. (Tried offline on albums from the library, with steps and fades laid
+    // over their music.)
+    function fxFading(db, now) {
+        var h = fx.hist, last = h[h.length - 1];
+        if (last && now - last.t > 500) { fxFadeReset(); h = fx.hist; }
+        h.push({ t: now, db: db });
+        while (now - h[0].t > 2960) h.shift();
+        if (fx.body === null) fx.body = fxBody();
+        if (now - h[0].t < 2840 || !isFinite(fx.body)) return false;
+        var lv = [], i, j;
+        for (i = 0; i < 6; i++) {
+            var end = now - i * 500, v = [];
+            for (j = 0; j < h.length; j++) if (h[j].t >= end - 401 && h[j].t <= end + 1) v.push(h[j].db);
+            v.sort(function (x, y) { return x - y; });
+            lv.push(v[v.length >> 1]);
+        }
+        if (lv[0] <= fx.body - 20) { fx.deep = fx.deep || now; if (now - fx.deep >= 600) return true; }
+        else fx.deep = 0;
+        for (i = 1; i < 6 && lv[i] - lv[i - 1] >= 0.6; i++);
+        if (i === 6 && lv[0] <= fx.body - 6 && lv[5] - lv[0] >= 5) { fx.fall = fx.fall || now; fx.fallLast = now; }
+        else if (fx.fall && now - fx.fallLast > 150) fx.fall = 0;
+        return !!fx.fall && now - fx.fall >= 200;
+    }
     function fxTick() {
         var el = fx.el, d = el.duration, left = d - el.currentTime, now = Date.now(), mode = FX.mode;
-        if (mode === 'off' || fx.tail || el.paused || el.seeking || !isFinite(d) || d < 30 || left > 16 || left < 0.3 || fx.skip === el.currentSrc) return fxIdle();
+        if (mode === 'off' || fx.tail || el.paused || el.seeking || !isFinite(d) || d < 30 || left > 22 || left < 0.3 || fx.skip === el.currentSrc) return fxIdle();
         if (!fx.timer) fx.timer = setInterval(fxTick, 50);
         var next = fxNext();
         if (!next) return;
         // how long before the end Emby has to be told, for the next song to play as this one ends
         var lead = Math.min(2.5, fx.load * 1.25 + 0.15), cross = mode === 'gapless' ? 0 : Math.min(FX.cross, d * 0.08 - lead);
-        if (mode !== 'gapless') {
-            // the old song's level over the last 40 ms or so, without the player's volume
-            fx.an.getFloatTimeDomainData(fx.buf);
-            for (var i = 0, sum = 0; i < fx.buf.length; i++) sum += fx.buf[i] * fx.buf[i];
-            var db = 10 * Math.log10(sum / fx.buf.length + 1e-10) - 20 * Math.log10(Math.max(el.volume, 0.01));
-            fx.quiet = db < -42 && !el.muted ? fx.quiet || now : 0;
-            if (fx.quiet && now - fx.quiet >= 1200 && left < Math.min(12, d * 0.1)) return fxHand('quiet', 0, 0);
+        if (mode !== 'gapless' && !el.muted) {
+            // a fade-out or silence at the end, skipped once the song counts as played (its last tenth)
+            var db = fxLevel(el), played = left < d * 0.1;
+            fx.quiet = db < -42 ? fx.quiet || now : 0;
+            if (fx.quiet && now - fx.quiet >= 1200 && played && left < 12) return fxHand('quiet', 0, 0);
+            if (fxFading(db, now) && played) return fxHand('fade', 0, 0);
         }
         if (mode === 'gapless' || cross < 1.5 || (mode === 'auto' && next.album)) {
             // a seam: the tail waits where the hand-over has to be
@@ -1750,6 +1798,7 @@
         }
         if (tail.kind === 'cross') { rise = fall = Math.max(0.3, Math.min(tail.sec, left)); }
         else if (tail.kind === 'quiet') { rise = 0.3; fall = Math.max(0.12, Math.min(2.5, left)); }
+        else if (tail.kind === 'fade') { rise = 0.3; fall = Math.max(0.3, Math.min(1.5, left)); }
         else if (tail.kind === 'manual') {
             if (FX.mode === 'gapless') { rise = 0.08; fall = 0.3; }
             else rise = fall = Math.max(0.6, Math.min(2, FX.cross || 1));
