@@ -15,7 +15,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 > Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
 
-## Status in 1.0.4.1
+## Status in 1.0.4.2
 
 | Part | Status |
 |---|---|
@@ -220,7 +220,7 @@ docs/images/           the screenshots in this file
 
 ## Known limitations
 
-- The phone layout, the music library's artist pages and the Series tab are still in development (see [Status](#status-in-104)); the rest of the desktop layout is finished.
+- The phone layout, the music library's artist pages and the Series tab are still in development (see [Status](#status-in-1042)); the rest of the desktop layout is finished.
 - Music fades and transitions are for desktop browsers: Safari on iOS and Android's browsers may stop Web Audio in the background. Transcoded and HLS streams get fades but no transitions.
 - In Safari on the iPhone a back swipe leaves the page frozen for a few seconds; Emby's web client does it without the plugin too.
 - Made for the web client of Emby 4.9.5.0; other versions may rename the classes it relies on.

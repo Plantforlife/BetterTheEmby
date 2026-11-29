@@ -2,7 +2,9 @@
 
 [中文](CHANGELOG.md) · **English**
 
-## Unreleased
+## 1.0.4.2 — 2026-11-29
+
+A security fix; everyone should update.
 
 - Security: overviews are stripped of HTML in an inert document of their own. They were parsed in an element of the page, where an `<img src=x onerror=...>` in metadata ran (the home banner, artist pages, episode lists and more show overviews), which could steal the signed-in token.
 - Security: the folder tabs' album cache and Album Tint's item cache are kept per server and account and emptied when the account changes (the same kind as issue #1: a restricted account signed in on the same tab still got the previous account's results).
