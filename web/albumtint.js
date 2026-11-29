@@ -305,11 +305,12 @@
                 return a.getItem(a.getCurrentUserId(), id);
             });
         }
-        if (!itemCache[id]) {
-            itemCache[id] = a.getItem(a.getCurrentUserId(), id);
-            itemCache[id].catch(function () { delete itemCache[id]; });
+        var key = (a.serverId() || '') + '|' + a.getCurrentUserId() + '|' + id;
+        if (!itemCache[key]) {
+            var p = itemCache[key] = a.getItem(a.getCurrentUserId(), id);
+            p.catch(function () { if (itemCache[key] === p) delete itemCache[key]; });
         }
-        return itemCache[id];
+        return itemCache[key];
     }
     // Album art URL for an album or a track (falls back to the track's own art).
     function artUrl(item) {

@@ -486,10 +486,12 @@
     }
     function icon(name) { return el('i', 'md-icon', name); }
     function albumCount(n) { return L(n + ' 张专辑', n + (n === 1 ? ' album' : ' albums')); }
+    // The text of an HTML string (overviews come from metadata: providers, NFO files, tags inside media files), parsed in
+    // a document of its own, where nothing loads or runs. An element of this page, attached or not, would load an
+    // <img src=x onerror=...> in it and run the handler.
     function stripTags(s) {
-        var d = document.createElement('div');
-        d.innerHTML = String(s || '').replace(/<br\s*\/?>/gi, ' ');
-        return (d.textContent || '').replace(/\s+/g, ' ').trim();
+        var doc = new DOMParser().parseFromString('<body>' + String(s || '').replace(/<br\s*\/?>/gi, ' '), 'text/html');
+        return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
     }
     // Image URL with exactly this width. ApiClient.getImageUrl multiplies maxWidth by devicePixelRatio and
     // forces quality 70, which asked for 4480px, 1.5 MB backdrops on a 1.75x screen.
@@ -1272,6 +1274,7 @@
         itemCache = {};
         titleLists = {};
         albumArtistLists = {};
+        shelfCache = {};
         heroCarry = null;
         hoverCard = pinnedCard = null;
         clearTimeout(hoverTimer);
@@ -2640,8 +2643,8 @@
     // by title, and for a folder named differently, by asking what is inside. Worked out once per library.
     var shelfCache = {};
     function folderShelves(lib, conf) {
-        if (shelfCache[lib.Id]) return shelfCache[lib.Id];
-        var a = api(), uid = a.getCurrentUserId();
+        var a = api(), uid = a.getCurrentUserId(), key = accountKey(a) + '|' + lib.Id;
+        if (shelfCache[key]) return shelfCache[key];
         var albumQuery = { IncludeItemTypes: 'MusicAlbum', Recursive: true, Fields: 'PrimaryImageAspectRatio,ProductionYear,ChildCount,RecursiveItemCount,PremiereDate', EnableImageTypes: 'Primary', ImageTypeLimit: 1 };
         var p = a.getItems(uid, { ParentId: lib.Id }).then(function (res) {
             var byName = {};
@@ -2671,8 +2674,8 @@
                 });
             }));
         });
-        shelfCache[lib.Id] = p;
-        p.catch(function () { delete shelfCache[lib.Id]; });
+        shelfCache[key] = p;
+        p.catch(function () { if (shelfCache[key] === p) delete shelfCache[key]; });
         return p;
     }
     // the start every album title of the library shares (stripPrefix: "原神 - "), left off; the library says it

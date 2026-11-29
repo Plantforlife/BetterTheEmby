@@ -2,6 +2,11 @@
 
 [中文](CHANGELOG.md) · **English**
 
+## Unreleased
+
+- Security: overviews are stripped of HTML in an inert document of their own. They were parsed in an element of the page, where an `<img src=x onerror=...>` in metadata ran (the home banner, artist pages, episode lists and more show overviews), which could steal the signed-in token.
+- Security: the folder tabs' album cache and Album Tint's item cache are kept per server and account and emptied when the account changes (the same kind as issue #1: a restricted account signed in on the same tab still got the previous account's results).
+
 ## 1.0.4.1 — 2026-11-28
 
 - Fixed home and library Suggestions banners and page backgrounds reusing content from a previous Emby account. Spotlight favorites and search caches are also scoped to the server and account. [Issue #1](https://github.com/Plantforlife/BetterTheEmby/issues/1)
