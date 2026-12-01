@@ -11,16 +11,20 @@
 - 按标题和拼音搜索
 - 从网易云音乐和 Apple Music 补全艺人与专辑资料
 
-![首页：带标题 Logo 的横幅，页面背景是横幅图的模糊版，下面是各个媒体库](docs/images/home.jpg)
-
-<p align="center">
-  <img src="docs/images/movie.jpg" width="49%" alt="电影详情页：背景大图、Logo，以及版本、音频、字幕选择">
-  <img src="docs/images/album.jpg" width="49%" alt="专辑页随封面取色">
-</p>
+<p align="center"><img src="docs/images/anim-home.webp" width="100%" alt="首页动图：点箭头换到下一张横幅，页面背景跟着换；往下滚动，指针经过的卡片抬起、倾斜、带高光"></p>
+<p align="center"><sub>首页：横幅换到下一张时页面背景跟着换；往下滚动，指针经过的卡片抬起、倾斜、带高光（本页的动图都是真实操作的录屏）</sub></p>
 
 全部功能都在一个插件 `BetterTheEmby.dll` 里。插件在服务器启动时把样式和脚本注入 Emby 自带的网页端，不需要手动改 Emby 的安装文件，也不需要另外部署前端。每一项功能都可以在插件设置页里关掉。
 
 > 需要 **Emby Server 4.9.5.0**。插件依赖这个版本网页端的结构，建议把镜像固定在 `emby/embyserver:4.9.5.0`。
+
+## 和 Emby 原版对比
+
+同一台服务器、同一部片、同一首歌：左边是 Emby 4.9.5 自带的网页端，右边装了 BetterTheEmby。
+
+<p align="center"><img src="docs/images/compare-home.jpg" width="100%" alt="首页对比：左边 Emby 原版，右边 BetterTheEmby"></p>
+<p align="center"><img src="docs/images/compare-movie.jpg" width="100%" alt="电影详情页对比：左边 Emby 原版，右边 BetterTheEmby"></p>
+<p align="center"><img src="docs/images/compare-player.jpg" width="100%" alt="音乐播放器对比：左边 Emby 原版，右边 BetterTheEmby"></p>
 
 ## 1.0.4.2 的完成情况
 
@@ -37,7 +41,8 @@
 
 ### 外观与动画（Modern UI）
 
-<p align="center"><img src="docs/images/motion.gif" width="100%" alt="从首页打开一部电影：详情页在模糊背景上浮现"></p>
+<p align="center"><img src="docs/images/anim-movie.webp" width="100%" alt="从首页点开《流浪地球》：海报飞到详情页，详情在模糊背景上浮现；往下滚动时背景大图视差淡出"></p>
+<p align="center"><sub>从首页点开一部电影：卡片随指针倾斜，点下后海报飞到详情页，各行文字依次浮现；往下滚动时背景大图视差淡出</sub></p>
 
 - **首页和媒体库**：
   - 顶部是全宽横幅，显示标题 Logo、评分、简介，以及播放、详情、收藏按钮。
@@ -54,32 +59,35 @@
 - 系统开启「减少动态效果」时，所有动画都会关闭。
 
 <p align="center">
-  <img src="docs/images/home-rows.jpg" width="49%" alt="首页往下的分区：最新专辑、最新动画">
-  <img src="docs/images/series.jpg" width="49%" alt="剧集详情页">
+  <img src="docs/images/home.jpg" width="49%" alt="首页：带标题 Logo 的横幅，页面背景是横幅图的模糊版">
+  <img src="docs/images/home-rows.jpg" width="49%" alt="首页往下的分区：继续观看、最新专辑、最新动画">
 </p>
-<p align="center"><sub>首页往下是各个媒体库的分区 · 剧集详情页，标题换成 Logo</sub></p>
+<p align="center"><sub>首页横幅，页面背景是横幅图的模糊版 · 往下是各个媒体库的分区</sub></p>
 <p align="center">
+  <img src="docs/images/movie.jpg" width="49%" alt="电影详情页：背景大图、Logo，以及版本、音频、字幕选择">
   <img src="docs/images/movie-more.jpg" width="49%" alt="电影详情往下：演职人员和其他类似">
+</p>
+<p align="center"><sub>电影详情页，标题换成 Logo · 往下是演职人员和相似作品</sub></p>
+<p align="center">
+  <img src="docs/images/series.jpg" width="49%" alt="剧集详情页">
   <img src="docs/images/season.jpg" width="49%" alt="整季的单集列表">
 </p>
-<p align="center"><sub>详情页往下是演职人员和相似作品 · 一季的单集列表</sub></p>
-<p align="center"><img src="docs/images/movie-picker.jpg" width="80%" alt="音频选择菜单"></p>
-<p align="center"><sub>音频、字幕、版本的选择菜单，圆角与封面一致，选中项带圆点</sub></p>
+<p align="center"><sub>剧集详情页 · 一季的单集列表，剧集、季、单集共用一张背景图</sub></p>
 
 ### 音乐（Album Tint）
 
+<p align="center"><img src="docs/images/anim-player.webp" width="100%" alt="陈粒《易燃易爆炸》的全屏播放器，背景取封面颜色流动；手动切到《小半》时两首歌交叉过渡，新封面的颜色从封面处铺开"></p>
+<p align="center"><sub>陈粒《易燃易爆炸》（专辑《十年自选》）：背景取封面的颜色缓缓流动，歌词当前行发光（前 8 秒为 1.6 倍速）；手动切到《小半》（《小梦大半》）时两首歌交叉过渡，新封面的颜色从封面处向整个屏幕铺开</sub></p>
 <p align="center">
   <img src="docs/images/player.jpg" width="49%" alt="全屏播放器和 Apple Music 式歌词">
-  <img src="docs/images/player-flow.gif" width="49%" alt="播放器背景随封面颜色流动">
-</p>
-<p align="center"><sub>全屏播放器和歌词；背景取封面的颜色缓缓流动（GIF 为 2 倍速）。</sub></p>
-<p align="center">
   <img src="docs/images/player-queue.jpg" width="49%" alt="播放器的播放队列">
-  <img src="docs/images/nowplaying-bar.jpg" width="49%" alt="专辑页底部停靠的毛玻璃播放条">
 </p>
-<p align="center"><sub>播放队列 · 电脑端底部停靠的毛玻璃播放条（进度条取专辑封面的颜色）</sub></p>
-<p align="center"><img src="docs/images/cover-change.gif" width="80%" alt="手动切到下一首：两首歌交叉过渡，新封面的颜色从封面处铺开"></p>
-<p align="center"><sub>手动切到下一首：两首歌交叉过渡，新封面的颜色从封面处向整个屏幕铺开。</sub></p>
+<p align="center"><sub>全屏播放器和歌词 · 播放队列</sub></p>
+<p align="center">
+  <img src="docs/images/nowplaying-bar.jpg" width="49%" alt="《十年自选》专辑页和底部停靠的毛玻璃播放条">
+  <img src="docs/images/album-2.jpg" width="49%" alt="《小梦大半》专辑页随封面取色">
+</p>
+<p align="center"><sub>专辑页随封面取色，底部是停靠的毛玻璃播放条 · 换一张专辑就换一套颜色</sub></p>
 
 - 专辑页、全屏播放器和底部播放条随专辑封面取色。
 - **流动背景**：全屏播放器里，从封面取出的五种颜色像水下的光一样慢慢流动、交融，上面叠一层很轻的胶片颗粒（强度可在设置里调）；换歌时新封面的颜色从封面处向整个屏幕铺开（WebGL，只在播放器显示时绘制；开启「减少动态效果」时为静止画面）。
@@ -99,6 +107,8 @@
 
 ### 媒体库
 
+<p align="center"><img src="docs/images/anim-library.webp" width="100%" alt="电影库：卡片随指针倾斜；点「推荐」，标签栏的选中块滑过去，内容滑入；再点回「影片」"></p>
+<p align="center"><sub>电影库：卡片随指针倾斜；切换标签时选中块滑过去，内容按方向滑入</sub></p>
 <p align="center">
   <img src="docs/images/library.jpg" width="49%" alt="电影库：顶部标签和右侧拼音字母索引">
   <img src="docs/images/library-tv.jpg" width="49%" alt="动画库">
@@ -132,11 +142,12 @@
 
 ### 搜索
 
+<p align="center"><img src="docs/images/anim-search.webp" width="100%" alt="侧栏搜索框输入 chenli，联想出陈粒和她的专辑；回车打开搜索页"></p>
 <p align="center">
-  <img src="docs/images/search-suggest.jpg" width="49%" alt="侧栏搜索框输入 yuanshen 时的联想">
-  <img src="docs/images/search.jpg" width="49%" alt="回车后的搜索页：原神的专辑">
+  <img src="docs/images/search-suggest.jpg" width="49%" alt="侧栏搜索框输入 chenli 时的联想">
+  <img src="docs/images/search.jpg" width="49%" alt="回车后的搜索页：陈粒的专辑和专辑艺人">
 </p>
-<p align="center"><sub>拼音搜索：侧栏输入 <code>yuanshen</code> 就有联想 · 回车打开搜索页，列出原神的专辑</sub></p>
+<p align="center"><sub>拼音搜索：侧栏输入 <code>chenli</code> 就联想出陈粒和她的专辑 · 回车打开搜索页</sub></p>
 
 - 列出**节目、电影、专辑和专辑艺人**；专辑按标题或专辑艺人匹配，**单集和单曲只有自己的名字匹配时才出现**。搜剧名不会再把整部剧的每一集都列出来。
 - **拼音**：支持全拼和首字母，`gdyg`、`guduyaogun` 都能搜到「孤独摇滚」，n 和 l 不分。
@@ -202,8 +213,8 @@ Emby 网页端每次打开都要重新确认约 110 个文件。插件把 Emby �
 **控制台 → 高级 → BetterTheEmby**（或 插件 → BetterTheEmby → 设置）。设置按部分分成卡片，顶部可以快速跳转；保存后网页端刷新一次即生效。
 
 <p align="center">
-  <img src="docs/images/settings.png" width="49%" alt="设置页：外观和音乐">
-  <img src="docs/images/settings-more.png" width="49%" alt="设置页：媒体库、播放、搜索和网易云">
+  <img src="docs/images/settings.jpg" width="49%" alt="设置页：外观和音乐">
+  <img src="docs/images/settings-more.jpg" width="49%" alt="设置页：媒体库、播放、搜索和网易云">
 </p>
 <p align="center"><sub>设置页：每个部分一张卡片</sub></p>
 
