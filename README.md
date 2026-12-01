@@ -14,17 +14,15 @@
 <p align="center"><img src="docs/images/anim-home.webp" width="100%" alt="首页动图：点箭头换到下一张横幅，页面背景跟着换；往下滚动，指针经过的卡片抬起、倾斜、带高光"></p>
 <p align="center"><sub>首页：横幅换到下一张时页面背景跟着换；往下滚动，指针经过的卡片抬起、倾斜、带高光（本页的动图都是真实操作的录屏）</sub></p>
 
+<p align="center">
+  <img src="docs/images/movie.jpg" width="49%" alt="电影详情页：背景大图、Logo，以及版本、音频、字幕选择">
+  <img src="docs/images/player.jpg" width="49%" alt="全屏播放器和 Apple Music 式歌词">
+</p>
+<p align="center"><sub>电影详情页 · 音乐播放器和歌词</sub></p>
+
 全部功能都在一个插件 `BetterTheEmby.dll` 里。插件在服务器启动时把样式和脚本注入 Emby 自带的网页端，不需要手动改 Emby 的安装文件，也不需要另外部署前端。每一项功能都可以在插件设置页里关掉。
 
 > 需要 **Emby Server 4.9.5.0**。插件依赖这个版本网页端的结构，建议把镜像固定在 `emby/embyserver:4.9.5.0`。
-
-## 和 Emby 原版对比
-
-同一台服务器、同一部片、同一首歌：左边是 Emby 4.9.5 自带的网页端，右边装了 BetterTheEmby。
-
-<p align="center"><img src="docs/images/compare-home.jpg" width="100%" alt="首页对比：左边 Emby 原版，右边 BetterTheEmby"></p>
-<p align="center"><img src="docs/images/compare-movie.jpg" width="100%" alt="电影详情页对比：左边 Emby 原版，右边 BetterTheEmby"></p>
-<p align="center"><img src="docs/images/compare-player.jpg" width="100%" alt="音乐播放器对比：左边 Emby 原版，右边 BetterTheEmby"></p>
 
 ## 1.0.4.2 的完成情况
 
@@ -191,6 +189,14 @@ Emby 网页端每次打开都要重新确认约 110 个文件。插件把 Emby �
 - 在手机网络的延迟下，页面出现时间从约 1.8 秒降到约 0.4 秒。
 
 这项只在 HTTPS 下生效。
+
+## 和 Emby 原版对比
+
+同一台服务器、同一部片、同一首歌：左边是 Emby 4.9.5 自带的网页端，右边装了 BetterTheEmby。
+
+<p align="center"><img src="docs/images/compare-home.jpg" width="100%" alt="首页对比：左边 Emby 原版，右边 BetterTheEmby"></p>
+<p align="center"><img src="docs/images/compare-movie.jpg" width="100%" alt="电影详情页对比：左边 Emby 原版，右边 BetterTheEmby"></p>
+<p align="center"><img src="docs/images/compare-player.jpg" width="100%" alt="音乐播放器对比：左边 Emby 原版，右边 BetterTheEmby"></p>
 
 ## 安装
 

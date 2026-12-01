@@ -7,17 +7,15 @@ A server plugin that gives the Emby 4.9 web client a modern look and the things 
 <p align="center"><img src="docs/images/anim-home.webp" width="100%" alt="The home page: the banner goes on to the next slide and the page art follows; scrolling down, the cards under the pointer lift, lean and catch the light"></p>
 <p align="center"><sub>The home page: the art behind the page follows the banner to its next slide; further down, the cards under the pointer lift, lean and catch the light (the animations on this page are recordings of the real thing)</sub></p>
 
+<p align="center">
+  <img src="docs/images/movie.jpg" width="49%" alt="A film's detail page with its backdrop, logo and version, audio and subtitle pickers">
+  <img src="docs/images/player.jpg" width="49%" alt="The full-screen player with Apple-Music-style lyrics">
+</p>
+<p align="center"><sub>A film's details · the music player and its lyrics</sub></p>
+
 Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles and scripts to Emby's own web client, so nothing in Emby's installation is edited by hand and no separate front end is deployed. Every part can be turned off in the plugin's settings page.
 
 > Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
-
-## Next to stock Emby
-
-The same server, film and song: on the left the web app that comes with Emby 4.9.5, on the right with BetterTheEmby.
-
-<p align="center"><img src="docs/images/compare-home.jpg" width="100%" alt="The home page: stock Emby on the left, BetterTheEmby on the right"></p>
-<p align="center"><img src="docs/images/compare-movie.jpg" width="100%" alt="A film's details: stock Emby on the left, BetterTheEmby on the right"></p>
-<p align="center"><img src="docs/images/compare-player.jpg" width="100%" alt="The music player: stock Emby on the left, BetterTheEmby on the right"></p>
 
 ## Status in 1.0.4.2
 
@@ -156,6 +154,14 @@ NetEase limits how often it answers. The plugin paces its lookups (1.5 s apart b
 ### Faster loading
 
 Emby's web client re-checks about 110 files on every visit. The plugin turns Emby's empty `serviceworker.js` into a cache: a repeat visit makes 7–9 requests, and on mobile-data latency the page shows in about 0.4 s instead of 1.8 s. HTTPS only.
+
+## Next to stock Emby
+
+The same server, film and song: on the left the web app that comes with Emby 4.9.5, on the right with BetterTheEmby.
+
+<p align="center"><img src="docs/images/compare-home.jpg" width="100%" alt="The home page: stock Emby on the left, BetterTheEmby on the right"></p>
+<p align="center"><img src="docs/images/compare-movie.jpg" width="100%" alt="A film's details: stock Emby on the left, BetterTheEmby on the right"></p>
+<p align="center"><img src="docs/images/compare-player.jpg" width="100%" alt="The music player: stock Emby on the left, BetterTheEmby on the right"></p>
 
 ## Install
 
