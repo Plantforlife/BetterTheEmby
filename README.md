@@ -11,7 +11,7 @@
 - 按标题和拼音搜索
 - 从网易云音乐和 Apple Music 补全艺人与专辑资料
 
-<p align="center"><img src="docs/images/anim-home.webp" width="100%" alt="首页动图：点箭头换到下一张横幅，页面背景跟着换；往下滚动，指针经过的卡片抬起、倾斜、带高光"></p>
+<p align="center"><img src="docs/images/anim-home.avif" width="100%" alt="首页动图：点箭头换到下一张横幅，页面背景跟着换；往下滚动，指针经过的卡片抬起、倾斜、带高光"></p>
 <p align="center"><sub>首页：横幅换到下一张时页面背景跟着换；往下滚动，指针经过的卡片抬起、倾斜、带高光（本页的动图都是真实操作的录屏）</sub></p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 
 ### 外观与动画（Modern UI）
 
-<p align="center"><img src="docs/images/anim-movie.webp" width="100%" alt="从首页点开《流浪地球》：海报飞到详情页，详情在模糊背景上浮现；往下滚动时背景大图视差淡出"></p>
+<p align="center"><img src="docs/images/anim-movie.avif" width="100%" alt="从首页点开《流浪地球》：海报飞到详情页，详情在模糊背景上浮现；往下滚动时背景大图视差淡出"></p>
 <p align="center"><sub>从首页点开一部电影：卡片随指针倾斜，点下后海报飞到详情页，各行文字依次浮现；往下滚动时背景大图视差淡出</sub></p>
 
 - **首页和媒体库**：
@@ -74,7 +74,7 @@
 
 ### 音乐（Album Tint）
 
-<p align="center"><img src="docs/images/anim-player.webp" width="100%" alt="陈粒《易燃易爆炸》的全屏播放器，背景取封面颜色流动；手动切到《小半》时两首歌交叉过渡，新封面的颜色从封面处铺开"></p>
+<p align="center"><img src="docs/images/anim-player.avif" width="100%" alt="陈粒《易燃易爆炸》的全屏播放器，背景取封面颜色流动；手动切到《小半》时两首歌交叉过渡，新封面的颜色从封面处铺开"></p>
 <p align="center"><sub>陈粒《易燃易爆炸》（专辑《十年自选》）：背景取封面的颜色缓缓流动，歌词当前行发光（前 8 秒为 1.6 倍速）；手动切到《小半》（《小梦大半》）时两首歌交叉过渡，新封面的颜色从封面处向整个屏幕铺开</sub></p>
 <p align="center">
   <img src="docs/images/player.jpg" width="49%" alt="全屏播放器和 Apple Music 式歌词">
@@ -105,7 +105,7 @@
 
 ### 媒体库
 
-<p align="center"><img src="docs/images/anim-library.webp" width="100%" alt="电影库：卡片随指针倾斜；点「推荐」，标签栏的选中块滑过去，内容滑入；再点回「影片」"></p>
+<p align="center"><img src="docs/images/anim-library.avif" width="100%" alt="电影库：卡片随指针倾斜；点「推荐」，标签栏的选中块滑过去，内容滑入；再点回「影片」"></p>
 <p align="center"><sub>电影库：卡片随指针倾斜；切换标签时选中块滑过去，内容按方向滑入</sub></p>
 <p align="center">
   <img src="docs/images/library.jpg" width="49%" alt="电影库：顶部标签和右侧拼音字母索引">
@@ -140,7 +140,7 @@
 
 ### 搜索
 
-<p align="center"><img src="docs/images/anim-search.webp" width="100%" alt="侧栏搜索框输入 chenli，联想出陈粒和她的专辑；回车打开搜索页"></p>
+<p align="center"><img src="docs/images/anim-search.avif" width="100%" alt="侧栏搜索框输入 chenli，联想出陈粒和她的专辑；回车打开搜索页"></p>
 <p align="center">
   <img src="docs/images/search-suggest.jpg" width="49%" alt="侧栏搜索框输入 chenli 时的联想">
   <img src="docs/images/search.jpg" width="49%" alt="回车后的搜索页：陈粒的专辑和专辑艺人">
