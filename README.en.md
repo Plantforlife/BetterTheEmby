@@ -4,16 +4,20 @@
 
 A server plugin that gives the Emby 4.9 web client a modern look and the things it is missing: Apple-TV-style home and detail pages, Apple-Music-style album colours and lyrics with a flowing player background, fades and smart transitions between songs, smooth motion, simpler library tabs, title and pinyin search, and artist and album facts from NetEase Cloud Music and Apple Music.
 
-![The home page: a banner with the title logo, its blurred art behind the page, and the libraries](docs/images/home.jpg)
-
-<p align="center">
-  <img src="docs/images/movie.jpg" width="49%" alt="A film's detail page with its backdrop, logo and version, audio and subtitle pickers">
-  <img src="docs/images/album.jpg" width="49%" alt="An album page in the colours of its cover">
-</p>
+<p align="center"><img src="docs/images/anim-home.webp" width="100%" alt="The home page: the banner goes on to the next slide and the page art follows; scrolling down, the cards under the pointer lift, lean and catch the light"></p>
+<p align="center"><sub>The home page: the art behind the page follows the banner to its next slide; further down, the cards under the pointer lift, lean and catch the light (the animations on this page are recordings of the real thing)</sub></p>
 
 Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles and scripts to Emby's own web client, so nothing in Emby's installation is edited by hand and no separate front end is deployed. Every part can be turned off in the plugin's settings page.
 
 > Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
+
+## Next to stock Emby
+
+The same server, film and song: on the left the web app that comes with Emby 4.9.5, on the right with BetterTheEmby.
+
+<p align="center"><img src="docs/images/compare-home.jpg" width="100%" alt="The home page: stock Emby on the left, BetterTheEmby on the right"></p>
+<p align="center"><img src="docs/images/compare-movie.jpg" width="100%" alt="A film's details: stock Emby on the left, BetterTheEmby on the right"></p>
+<p align="center"><img src="docs/images/compare-player.jpg" width="100%" alt="The music player: stock Emby on the left, BetterTheEmby on the right"></p>
 
 ## Status in 1.0.4.2
 
@@ -30,7 +34,8 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 ### Look and motion (Modern UI)
 
-<p align="center"><img src="docs/images/motion.gif" width="100%" alt="Opening a film from the home page: the detail page rises in over the blurred art"></p>
+<p align="center"><img src="docs/images/anim-movie.webp" width="100%" alt="Opening The Wandering Earth from the home page: the poster flies over and the details rise in over the blurred art; scrolling down, the backdrop fades with parallax"></p>
+<p align="center"><sub>Opening a film from the home page: the card leans toward the pointer, the poster flies over to the details, whose rows rise in one after another; scrolling down, the backdrop fades with parallax</sub></p>
 
 - **Home and libraries**: a full-width banner with the title logo, rating, overview and Play / Details / Favorite. The page behind it is the banner's picture, blurred, so the banner fades into its own art. The banner and background caches are scoped to the Emby server and account. With a mouse, the art follows the card you rest on.
 - **Detail pages**: a full-width backdrop with parallax, the title logo in place of the title, the poster and lines of text coming in one after another. A show, its seasons and episodes share one backdrop that stays put between them.
@@ -41,32 +46,35 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 - "Reduce motion" in the system turns all motion off.
 
 <p align="center">
-  <img src="docs/images/home-rows.jpg" width="49%" alt="Further down the home page: the latest albums and anime">
-  <img src="docs/images/series.jpg" width="49%" alt="A show's detail page">
+  <img src="docs/images/home.jpg" width="49%" alt="The home page: a banner with the title logo and its blurred art behind the page">
+  <img src="docs/images/home-rows.jpg" width="49%" alt="Further down the home page: continue watching, the latest albums and anime">
 </p>
-<p align="center"><sub>Further down the home page, a row per library · a show's details, with its logo for a title</sub></p>
+<p align="center"><sub>The home banner, its art blurred behind the page · further down, a row per library</sub></p>
 <p align="center">
+  <img src="docs/images/movie.jpg" width="49%" alt="A film's detail page with its backdrop, logo and version, audio and subtitle pickers">
   <img src="docs/images/movie-more.jpg" width="49%" alt="Further down a film: cast and similar titles">
+</p>
+<p align="center"><sub>A film's details, with its logo for a title · further down, cast and similar titles</sub></p>
+<p align="center">
+  <img src="docs/images/series.jpg" width="49%" alt="A show's detail page">
   <img src="docs/images/season.jpg" width="49%" alt="A season's episodes">
 </p>
-<p align="center"><sub>Further down the details: cast and similar titles · a season's episodes</sub></p>
-<p align="center"><img src="docs/images/movie-picker.jpg" width="80%" alt="The audio picker"></p>
-<p align="center"><sub>The audio, subtitle and version pickers, with the artwork's corners and a dot on the chosen entry</sub></p>
+<p align="center"><sub>A show's details · a season's episodes; show, season and episode share one backdrop</sub></p>
 
 ### Music (Album Tint)
 
+<p align="center"><img src="docs/images/anim-player.webp" width="100%" alt="Chen Li's 易燃易爆炸 in the full-screen player, its background flowing in the cover's colours; next by hand to 小半, the songs cross and the new cover's colours spread from the cover"></p>
+<p align="center"><sub>Chen Li's 易燃易爆炸 (from 十年自选): the background flows slowly in the cover's colours and the current lyric glows (the first 8 seconds at 1.6 times the speed); next by hand to 小半 (from 小梦大半), the songs cross and the new cover's colours spread from the cover over the screen</sub></p>
 <p align="center">
   <img src="docs/images/player.jpg" width="49%" alt="The full-screen player with Apple-Music-style lyrics">
-  <img src="docs/images/player-flow.gif" width="49%" alt="The player's background flowing in the cover's colours">
-</p>
-<p align="center"><sub>The player with its lyrics, and its background flowing in the cover's colours (the GIF runs at twice the speed).</sub></p>
-<p align="center">
   <img src="docs/images/player-queue.jpg" width="49%" alt="The player's queue">
-  <img src="docs/images/nowplaying-bar.jpg" width="49%" alt="The docked frosted player bar under an album page">
 </p>
-<p align="center"><sub>The queue · the docked frosted player bar on the desktop (its progress in the album's colour)</sub></p>
-<p align="center"><img src="docs/images/cover-change.gif" width="80%" alt="Next by hand: the songs cross and the new cover's colours spread from the cover"></p>
-<p align="center"><sub>Next by hand: the songs cross, and the new cover's colours spread from the cover over the screen.</sub></p>
+<p align="center"><sub>The player with its lyrics · the queue</sub></p>
+<p align="center">
+  <img src="docs/images/nowplaying-bar.jpg" width="49%" alt="The album 十年自选 and the docked frosted player bar">
+  <img src="docs/images/album-2.jpg" width="49%" alt="The album 小梦大半 in the colours of its cover">
+</p>
+<p align="center"><sub>An album page in the colours of its cover, the docked frosted player bar below · another album, other colours</sub></p>
 
 - The album page, the full-screen player and the now-playing bar take the album cover's colours.
 - **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water under a light film grain whose strength is a setting; when the song changes, the new cover's colours spread from the cover over the screen (WebGL, drawn only while the player shows; still with "Reduce motion").
@@ -79,6 +87,8 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 ### Libraries
 
+<p align="center"><img src="docs/images/anim-library.webp" width="100%" alt="A film library: the cards lean toward the pointer; on Suggestions the tab highlight slides over and the content slides in; then back to Movies"></p>
+<p align="center"><sub>A film library: the cards lean toward the pointer; changing tabs, the highlight slides over and the content slides in from that side</sub></p>
 <p align="center">
   <img src="docs/images/library.jpg" width="49%" alt="A film library with its tabs and the pinyin A–Z index">
   <img src="docs/images/library-tv.jpg" width="49%" alt="An anime library">
@@ -106,11 +116,12 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 ### Search
 
+<p align="center"><img src="docs/images/anim-search.webp" width="100%" alt="chenli in the drawer search box: Chen Li and her albums come up; Enter opens the search page"></p>
 <p align="center">
-  <img src="docs/images/search-suggest.jpg" width="49%" alt="Suggestions under the drawer's search box for yuanshen">
-  <img src="docs/images/search.jpg" width="49%" alt="The search page: the Genshin albums">
+  <img src="docs/images/search-suggest.jpg" width="49%" alt="Suggestions under the drawer search box for chenli">
+  <img src="docs/images/search.jpg" width="49%" alt="The search page: Chen Li's albums and her as album artist">
 </p>
-<p align="center"><sub>Pinyin: <code>yuanshen</code> in the drawer brings suggestions · Enter opens the search page with the Genshin albums</sub></p>
+<p align="center"><sub>Pinyin: <code>chenli</code> in the drawer brings up Chen Li and her albums · Enter opens the search page</sub></p>
 
 - Lists **Shows, Movies, Albums and Album artists**. Albums match their title or album artist; **Episodes / Songs appear only when their own name matches**. Searching a show's name no longer lists all of its episodes.
 - **Pinyin**: full pinyin or initials (`gdyg` and `guduyaogun` both find 孤独摇滚), with n and l treated alike.
@@ -165,8 +176,8 @@ Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/
 **Dashboard → Advanced → BetterTheEmby** (or Plugins → BetterTheEmby → Settings): one card per part, with a jump bar at the top. Changes apply after the web client reloads.
 
 <p align="center">
-  <img src="docs/images/settings.png" width="49%" alt="The settings page: Look and Music">
-  <img src="docs/images/settings-more.png" width="49%" alt="The settings page: Libraries, Playback, Search and NetEase">
+  <img src="docs/images/settings.jpg" width="49%" alt="The settings page: Look and Music">
+  <img src="docs/images/settings-more.jpg" width="49%" alt="The settings page: Libraries, Playback, Search and NetEase">
 </p>
 <p align="center"><sub>The settings page: a card per part</sub></p>
 
