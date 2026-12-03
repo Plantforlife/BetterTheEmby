@@ -20,6 +20,7 @@ Dashboard → Plugins → BetterTheEmby → Settings. The server writes the web-
 |---|---|---|
 | `EnableModernUI` | on | The whole of `modernui.js` / `modernui.css` (the features below except Album Tint and the cache need it). |
 | `EnableAlbumTint` | on | Album colours, covers and lyrics in the music player. |
+| `EnablePluginLyrics` | on | Lyrics read by the plugin (`GET /BetterTheEmby/Lyrics/{Id}`: the song's external `.lrc`, else its LYRICS/USLT tag) for a player whose lyrics list Emby leaves empty or fills only with its request for Emby Premiere. Emby's own lyrics come first. Needs `EnableAlbumTint`. |
 | `GrainStrength` | 20 | Film grain over the music player's background, 0 to 100 (opacity .03 + .17 × strength; 0 keeps a still .03 layer against colour bands). |
 | `EnableAudioFades` | on | Music in desktop browsers: fades on start, pause, stop, seek and change by hand, and transitions between songs (see Album Tint). |
 | `CrossfadeSeconds` | 6 | Length of a crossfade between songs in seconds, 0 to 12; under 1.5 s a crossfade becomes a seam. |

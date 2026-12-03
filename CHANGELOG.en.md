@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Lyrics without Emby Premiere. Emby's own lyrics need Premiere, and without it the player only asks for a subscription. Now the plugin reads the `.lrc` file beside the song, or the lyrics tag in it (LYRICS in FLAC, USLT in MP3), into the same lyrics panel: Emby times, highlights and scrolls them, a click seeks, and the plugin's Apple-Music style applies, also to songs without art. When Emby has lyrics, Emby's are used; Emby's Premiere check is left as it is. The endpoint answers only a signed-in user who can see the song. New setting *The plugin's own lyrics*, on by default.
 - Music transitions: *Auto* and *Crossfade* now tell a fade-out at the end of a song and skip it to the next song, also the next track of the same album (before, only a silent end was skipped and a fade-out played to the end). They go by the level of the song's last 3 seconds or so: falling on for about 2.5 seconds to 6 dB or more under the song's usual level, or 20 dB or more under it. A part that gets quieter or a dip that comes back up doesn't count. Once a fade is found the next song comes in within 0.3 seconds and the old one is gone in 1.5 seconds. It is only skipped in a song's last tenth, so the song still counts as played. *Gapless* keeps fade-outs.
 
 ## 1.0.4.2 — 2026-11-29

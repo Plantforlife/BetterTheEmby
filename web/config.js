@@ -26,6 +26,8 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         modernUIDesc: 'Banners, art behind pages, detail backdrops, motion, glass header.',
         albumTint: 'Album colours and lyrics',
         albumTintDesc: 'The player takes its colours from the cover, on a background that flows slowly; when the song changes, the new cover\'s colours spread from the cover. Lyrics in the style of Apple Music.',
+        pluginLyrics: "The plugin's own lyrics",
+        pluginLyricsDesc: "Emby's own lyrics need Emby Premiere. When the player has none, the plugin reads the .lrc file beside the song or the lyrics tag in the song (FLAC, MP3) and shows those, styled and scrolled the same; when Emby has lyrics, Emby's are used.",
         audioFades: 'Music fades and smart transitions',
         audioFadesDesc: 'In desktop browsers songs fade in and out when they are started by hand, resumed, paused, stopped or sought, and changing songs (on its own or by hand) no longer stops; how is set under Transition between songs.',
         transitionMode: 'Transition between songs',

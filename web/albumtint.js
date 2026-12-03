@@ -478,12 +478,77 @@
             if (box) decorateCover(box, box.querySelector(c[1]));
         });
         var list = document.querySelector('.view-videoosd-videoosd:not(.hide) .osdLyricsItemsContainer');
-        if (list) enhanceLyrics(list);
+        if (list) { pluginLyrics(list); enhanceLyrics(list); }
         rememberCovers();
     }
 
     function decorateCover(box, content) {
         if (content) content.classList.add('albumtint-cover');
+    }
+
+    // ---------- the plugin's own lyrics ----------
+    // Emby shows lyrics in the player only with Emby Premiere; without it the lyrics list holds two lines asking for it
+    // (no timings), and with a song Emby found no lyrics for it stays empty. Then the lines come from the plugin
+    // instead: its own endpoint (Lyrics.cs) reads the .lrc file beside the song or the lyrics tag in it. They go into
+    // the same list as Emby's own, so Emby times, highlights and scrolls them, a click seeks, and the styling here
+    // applies. Emby's lyrics always come first, and Emby's licensing is left as it is.
+    var PLUGIN_LYRICS = (window.BetterTheEmbySettings || {}).pluginLyrics !== false;
+    var pluginLyricsCache = {};
+    function pluginLyricsFor(id) {
+        var a = api();
+        if (!a || !id) return Promise.resolve(null);
+        var key = (a.serverId() || '') + '|' + a.getCurrentUserId() + '|' + id;
+        if (!pluginLyricsCache[key]) {
+            pluginLyricsCache[key] = a.getJSON(a.getUrl('BetterTheEmby/Lyrics/' + id)).then(function (r) {
+                return r && r.Lines && r.Lines.length ? r.Lines : null;
+            }, function () { delete pluginLyricsCache[key]; return null; });
+        }
+        return pluginLyricsCache[key];
+    }
+    // Emby's list without lyrics: nothing, or only lines without a time (the request for Premiere)
+    function noEmbyLyrics(items) {
+        return !items || !items.length || (items.length <= 2 && items.every(function (it) { return it.StartPositionTicks == null; }));
+    }
+    function pluginLyrics(list) {
+        if (!PLUGIN_LYRICS || list.__albumtintOwn || typeof list.fetchData !== 'function') return;
+        list.__albumtintOwn = true;
+        var fetch = list.fetchData;
+        list.fetchData = function () {
+            return Promise.resolve(fetch.apply(this, arguments)).then(function (res) {
+                var items = res && res.Items;
+                if (!noEmbyLyrics(items)) return res;
+                // Emby names its lines after the song (id_lyrics_n); with none, the song playing now
+                var m = items && items[0] && /^(.+)_lyrics_\d+$/.exec(items[0].Id || ''), cur = playingAudioItem();
+                var id = m ? m[1] : cur && cur.Id, a = api();
+                return pluginLyricsFor(id).then(function (lines) {
+                    if (!lines) return res;
+                    var serverId = (items && items[0] && items[0].ServerId) || (a && a.serverId());
+                    var own = lines.map(function (l, i) {
+                        var ev = { Id: id + '_lyrics_' + i, Type: 'LyricsLine', ServerId: serverId, Text: l.Text };
+                        if (l.StartPositionTicks != null) ev.StartPositionTicks = l.StartPositionTicks;
+                        return ev;
+                    });
+                    return { TotalRecordCount: own.length, Items: own };
+                });
+            });
+        };
+        // the list may already show Emby's request: load it again through the plugin
+        var shown = list.items || (typeof list.getItems === 'function' ? list.getItems() : null);
+        if (noEmbyLyrics(shown)) {
+            if (typeof list.refreshItems === 'function') list.refreshItems();
+            else if (typeof list.notifyRefreshNeeded === 'function') list.notifyRefreshNeeded(true);
+        }
+    }
+
+    // checked while a song plays and when the lyrics are opened, with or without the cover's colours (a song without
+    // art gets no styling, but still its lyrics)
+    function ownLyricsCheck() {
+        if (!PLUGIN_LYRICS || isDisabled()) return;
+        var list = document.querySelector('.view-videoosd-videoosd:not(.hide) .osdLyricsItemsContainer');
+        if (list) pluginLyrics(list);
+    }
+    function onLyricsToggle(e) {
+        if (e.target && e.target.closest && e.target.closest('.btnLyrics')) { setTimeout(ownLyricsCheck, 300); setTimeout(ownLyricsCheck, 1200); }
     }
 
     function lyricItems(list) { return list.querySelectorAll('.lyricsItem'); }
@@ -1963,6 +2028,8 @@
         document.addEventListener('viewbeforeshow', onViewBeforeShow, true);
         document.addEventListener('pointerdown', onPointerDown, true);
         ['loadstart', 'playing', 'seeking', 'seeked', 'timeupdate', 'ended'].forEach(function (name) { document.addEventListener(name, fxEvent, true); });
+        document.addEventListener('timeupdate', ownLyricsCheck, true);
+        document.addEventListener('click', onLyricsToggle, true);
         window.addEventListener('hashchange', update);
         window.addEventListener('popstate', update);
         hookPlayback();

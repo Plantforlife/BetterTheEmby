@@ -86,6 +86,10 @@
                         <label><input is="emby-checkbox" type="checkbox" data-key="EnableAlbumTint" /><span data-i18n="albumTint">专辑配色与歌词</span></label>
                         <div class="fieldDescription checkboxFieldDescription" data-i18n="albumTintDesc">播放器随封面取色，背景缓缓流动，换歌时新封面的颜色从封面处铺开；Apple Music 式歌词。</div>
                     </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription bte-dep" data-depends="EnableAlbumTint">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnablePluginLyrics" /><span data-i18n="pluginLyrics">插件自带的歌词</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="pluginLyricsDesc">Emby 自己的歌词需要 Emby Premiere。播放器里没有歌词时，插件读取歌曲旁边的 .lrc 文件或歌曲里的歌词标签（FLAC、MP3）来显示，样式和滚动不变；Emby 有歌词时仍用 Emby 的。</div>
+                    </div>
                     <div class="inputContainer bte-dep" data-depends="EnableAlbumTint">
                         <label class="bte-range-label" for="grainStrength" data-i18n="grainStrength">背景胶片颗粒</label>
                         <div class="bte-range"><input type="range" id="grainStrength" min="0" max="100" step="5" /><output id="grainStrengthValue"></output></div>

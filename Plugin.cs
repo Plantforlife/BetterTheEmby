@@ -17,6 +17,10 @@ namespace BetterTheEmby
         /// <summary>Album colours, covers and lyrics in the music player.</summary>
         public bool EnableAlbumTint { get; set; } = true;
 
+        /// <summary>The player's lyrics from the song's .lrc file or lyrics tag, read by the plugin, when Emby shows none
+        /// (its lyrics need Emby Premiere). Emby's own lyrics come first; nothing of Emby's licensing is changed.</summary>
+        public bool EnablePluginLyrics { get; set; } = true;
+
         /// <summary>Film grain over the music player's background, 0 to 100 (0 keeps an invisible layer against colour bands).</summary>
         public int GrainStrength { get; set; } = 20;
 
