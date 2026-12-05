@@ -23,6 +23,7 @@
             var text = r && r.FolderTabs || '';
             try { if (text) localStorage.setItem(FOLDER_TABS_KEY, text); else localStorage.removeItem(FOLDER_TABS_KEY); } catch (e) { }
             FOLDER_TABS = parseFolderTabs(text);
+            registerFolderTabs();
         }, function () { folderTabsAsked = ''; });
     }
     function parseFolderTabs(text) {

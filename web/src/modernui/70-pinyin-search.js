@@ -629,7 +629,11 @@
             });
         });
     }
-    FOLDER_TABS.forEach(function (conf) { conf.tabs.forEach(function (t) { TAB_CONTROLLERS[t.id] = folderTab(conf, t); }); });
+    // a tab controller per folder tab; again when the folder tabs arrive from the server after signing in
+    function registerFolderTabs() {
+        FOLDER_TABS.forEach(function (conf) { conf.tabs.forEach(function (t) { TAB_CONTROLLERS[t.id] = folderTab(conf, t); }); });
+    }
+    registerFolderTabs();
 
     // ----- series: Emby collections whose entries include this library's titles, in release order -----
 
