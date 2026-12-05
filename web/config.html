@@ -7,6 +7,7 @@
         #betterTheEmbyConfigPage .bte-logo .md-icon { font-size: 1.8em; }
         #betterTheEmbyConfigPage .bte-hero h1 { margin: 0; font-size: 1.55em; font-weight: 600; }
         #betterTheEmbyConfigPage .bte-hero p { margin: .3em 0 0; opacity: .75; font-size: .92em; }
+        #betterTheEmbyConfigPage .bte-compat { margin: .5em 0 0; padding: .45em .8em; border-radius: 10px; font-size: .9em; background: rgba(255,170,0,.14); color: #ffbf47; }
         #betterTheEmbyConfigPage .bte-ver { font-size: .55em; font-weight: 500; padding: .2em .65em; border-radius: 99px; background: rgba(127,127,127,.22); margin-left: .6em; vertical-align: middle; }
         #betterTheEmbyConfigPage .bte-lang { margin-left: auto; min-width: 9em; }
         #betterTheEmbyConfigPage .bte-lang .selectContainer { margin: 0; }
@@ -38,6 +39,7 @@
                     <div>
                         <h1>BetterTheEmby<span class="bte-ver" id="bteVersion"></span></h1>
                         <p data-i18n="heroDesc">让 Emby 网页端更好看、更好用。保存后，网页端刷新一次即生效。</p>
+                        <p class="bte-compat" id="bteCompat" hidden></p>
                     </div>
                     <div class="bte-lang">
                         <div class="selectContainer">
@@ -55,21 +57,18 @@
                     <button type="button" class="bte-chip" data-target="bteLibraries"><i class="md-icon">video_library</i><span data-i18n="libraries">媒体库</span></button>
                     <button type="button" class="bte-chip" data-target="btePlayback"><i class="md-icon">smart_display</i><span data-i18n="playback">播放</span></button>
                     <button type="button" class="bte-chip" data-target="bteSearch"><i class="md-icon">search</i><span data-i18n="search">搜索</span></button>
+                    <button type="button" class="bte-chip" data-target="bteLab"><i class="md-icon">science</i><span data-i18n="lab">实验性功能</span></button>
                     <button type="button" class="bte-chip" data-target="bteNetEase"><i class="md-icon">cloud_queue</i><span data-i18n="netEase">网易云音乐</span></button>
                 </div>
 
                 <section class="bte-card" id="bteLook">
                     <div class="bte-head">
                         <div class="bte-icon" style="background:linear-gradient(135deg,#8e6bff,#4f8cff)"><i class="md-icon">palette</i></div>
-                        <div><h2 data-i18n="look">外观</h2><p data-i18n="lookDesc">整体风格、手机端和加载速度</p></div>
+                        <div><h2 data-i18n="look">外观</h2><p data-i18n="lookDesc">整体风格和加载速度</p></div>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" data-key="EnableModernUI" /><span data-i18n="modernUI">现代外观</span></label>
                         <div class="fieldDescription checkboxFieldDescription" data-i18n="modernUIDesc">首页横幅、页面背景、详情页大图、动画、毛玻璃顶栏。</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label><input is="emby-checkbox" type="checkbox" data-key="EnablePhoneLayout" /><span data-i18n="phoneLayout">手机布局</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
-                        <div class="fieldDescription checkboxFieldDescription" data-i18n="phoneLayoutDesc">打开后手机换成插件的手机界面（仿 Emby iOS App，还在完善）。关闭时手机显示 Emby 原版页面，只保留外部播放器、其他播放器按钮和拼音搜索这些功能。</div>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" data-key="EnableWebCache" /><span data-i18n="webCache">网页缓存</span></label>
@@ -88,7 +87,11 @@
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription bte-dep" data-depends="EnableAlbumTint">
                         <label><input is="emby-checkbox" type="checkbox" data-key="EnablePluginLyrics" /><span data-i18n="pluginLyrics">插件自带的歌词</span></label>
-                        <div class="fieldDescription checkboxFieldDescription" data-i18n="pluginLyricsDesc">Emby 自己的歌词需要 Emby Premiere。播放器里没有歌词时，插件读取歌曲旁边的 .lrc 文件或歌曲里的歌词标签（FLAC、MP3）来显示，样式和滚动不变；Emby 有歌词时仍用 Emby 的。</div>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="pluginLyricsDesc">Emby 自己的歌词需要 Emby Premiere。播放器里没有歌词时，插件读取歌曲旁边的 .lrc 文件或歌曲里的歌词标签（FLAC、MP3、M4A、OGG）来显示，样式和滚动不变；Emby 有歌词时仍用 Emby 的。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription bte-dep" data-depends="EnablePluginLyrics">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableOnlineLyrics" /><span data-i18n="onlineLyrics">没有歌词时从网易云下载</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="onlineLyricsDesc">歌曲文件里也没有歌词时，按歌名、歌手和时长在网易云音乐找到同一首歌，下载歌词（有翻译时一起显示），保存在 Emby 的缓存目录里。会把歌名和歌手发给网易云。</div>
                     </div>
                     <div class="inputContainer bte-dep" data-depends="EnableAlbumTint">
                         <label class="bte-range-label" for="grainStrength" data-i18n="grainStrength">背景胶片颗粒</label>
@@ -121,14 +124,6 @@
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" data-key="SimplifyLibraryTabs" /><span data-i18n="simplifyTabs">精简标签</span></label>
                         <div class="fieldDescription checkboxFieldDescription" data-i18n="simplifyTabsDesc">视频库只留 影片/节目 · 推荐 · 收藏，音乐库只留 专辑。</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableSeriesTab" /><span data-i18n="seriesTab">「系列」标签</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
-                        <div class="fieldDescription checkboxFieldDescription" data-i18n="seriesTabDesc">视频库里按 Emby 合集列出系列作品。</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableArtistFeed" /><span data-i18n="artistFeed">「艺人」标签</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
-                        <div class="fieldDescription checkboxFieldDescription" data-i18n="artistFeedDesc">音乐库里每位艺人一行：照片、简介和专辑。</div>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" data-key="EnableShortVersionNames" /><span data-i18n="shortVersionNames">简化版本名称</span></label>
@@ -177,6 +172,25 @@
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" data-key="EnablePinyinIndex" /><span data-i18n="pinyinIndex">拼音字母索引</span></label>
                         <div class="fieldDescription checkboxFieldDescription" data-i18n="pinyinIndexDesc">媒体库右侧索引栏显示 A–Z 而不是汉字。</div>
+                    </div>
+                </section>
+
+                <section class="bte-card" id="bteLab">
+                    <div class="bte-head">
+                        <div class="bte-icon" style="background:linear-gradient(135deg,#9aa0a6,#5f6368)"><i class="md-icon">science</i></div>
+                        <div><h2 data-i18n="lab">实验性功能</h2><p data-i18n="labDesc">还在开发中，新安装时默认关闭；可能不完整，打开后遇到问题可以随时关掉</p></div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnablePhoneLayout" /><span data-i18n="phoneLayout">手机布局</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="phoneLayoutDesc">打开后手机换成插件的手机界面（仿 Emby iOS App，还在完善）。关闭时手机显示 Emby 原版页面，只保留外部播放器、其他播放器按钮和拼音搜索这些功能。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableSeriesTab" /><span data-i18n="seriesTab">「系列」标签</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="seriesTabDesc">视频库里按 Emby 合集列出系列作品。</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" data-key="EnableArtistFeed" /><span data-i18n="artistFeed">「艺人」标签</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="artistFeedDesc">音乐库里每位艺人一行：照片、简介和专辑。</div>
                     </div>
                 </section>
 

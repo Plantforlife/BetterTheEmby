@@ -10,7 +10,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         language: 'Language',
         heroDesc: 'A better-looking, easier Emby web client. Changes apply after reloading the web client.',
         music: 'Music',
-        lookDesc: 'The overall look, phones and loading speed',
+        lookDesc: 'The overall style and loading speed',
         musicDesc: 'The player\'s colours, background and lyrics, and the transitions between songs',
         librariesDesc: 'Library tabs, folder tabs and version names',
         playbackDesc: 'Videos in other players',
@@ -27,7 +27,9 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         albumTint: 'Album colours and lyrics',
         albumTintDesc: 'The player takes its colours from the cover, on a background that flows slowly; when the song changes, the new cover\'s colours spread from the cover. Lyrics in the style of Apple Music.',
         pluginLyrics: "The plugin's own lyrics",
-        pluginLyricsDesc: "Emby's own lyrics need Emby Premiere. When the player has none, the plugin reads the .lrc file beside the song or the lyrics tag in the song (FLAC, MP3) and shows those, styled and scrolled the same; when Emby has lyrics, Emby's are used.",
+        pluginLyricsDesc: "Emby's own lyrics need Emby Premiere. When the player has none, the plugin reads the .lrc file beside the song or the lyrics tag in the song (FLAC, MP3, M4A, Ogg) and shows those, styled and scrolled the same; when Emby has lyrics, Emby's are used.",
+        onlineLyrics: 'Lyrics from NetEase when there are none',
+        onlineLyricsDesc: "When the song's files have no lyrics either, the plugin finds the same song on NetEase Cloud Music by title, artists and length and downloads its lyrics (with a translation when there is one), kept in Emby's cache folder. The title and artists are sent to NetEase.",
         audioFades: 'Music fades and smart transitions',
         audioFadesDesc: 'In desktop browsers songs fade in and out when they are started by hand, resumed, paused, stopped or sought, and changing songs (on its own or by hand) no longer stops; how is set under Transition between songs.',
         transitionMode: 'Transition between songs',
@@ -65,6 +67,8 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         pinyinSearchDesc: 'Full pinyin or initials (gdyg → 孤独摇滚), with n and l alike.',
         pinyinIndex: 'Pinyin A–Z index',
         pinyinIndexDesc: 'The index beside library grids shows A–Z instead of characters.',
+        lab: 'Experimental',
+        labDesc: 'Still in development and off on a new install; they may be incomplete, and can be turned off again any time',
         netEase: 'NetEase Cloud Music',
         netEaseSpacing: 'Pause between lookups (ms)',
         rotateAddress: 'Rotate client address',
@@ -174,6 +178,13 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
                 var id = pluginId.replace(/-/g, ''), me = (list || []).filter(function (p) { return String(p.Id).replace(/-/g, '').toLowerCase() === id; })[0];
                 var v = view.querySelector('#bteVersion');
                 if (me && v) v.textContent = 'v' + me.Version;
+            }, function () { });
+            // a warning on an Emby version the plugin hasn't been tried on
+            ApiClient.getSystemInfo().then(function (info) {
+                var tried = (window.BetterTheEmbySettings || {}).testedEmby || [], box = view.querySelector('#bteCompat');
+                if (!box || !info || !info.Version || !tried.length || tried.indexOf(info.Version) >= 0) return;
+                box.textContent = t('当前 Emby {0} 未经本插件测试（已测试：{1}），个别页面可能显示异常；有问题时可在下面关掉对应功能。', 'Emby {0} has not been tried with this plugin (tried: {1}); some pages may look wrong, and each part can be turned off below.').replace('{0}', info.Version).replace('{1}', tried.join(', '));
+                box.hidden = false;
             }, function () { });
         });
 

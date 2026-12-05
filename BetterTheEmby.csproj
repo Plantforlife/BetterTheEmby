@@ -23,6 +23,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the tests and the build tools are projects and files of their own -->
+    <Compile Remove="tests/**;tools/**;node_modules/**" />
+    <None Remove="tests/**;tools/**;node_modules/**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="web\albumtint.js" LogicalName="BetterTheEmby.albumtint.js" />
     <EmbeddedResource Include="web\modernui.js" LogicalName="BetterTheEmby.modernui.js" />
     <EmbeddedResource Include="web\modernui.css" LogicalName="BetterTheEmby.modernui.css" />

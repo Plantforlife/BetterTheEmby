@@ -58,6 +58,25 @@ namespace BetterTheEmby.NetEase
     public class NeAlbumSearchResult { public NeAlbum[] albums { get; set; } }
     public class NeArtistDetail : NeResponse { public NeArtist artist { get; set; } }
     public class NeAlbumDetail : NeResponse { public NeAlbum album { get; set; } }
+    public class NeSong
+    {
+        public long id { get; set; }
+        public string name { get; set; }
+        public string[] alias { get; set; }
+        public NeArtist[] artists { get; set; }
+        public NeAlbum album { get; set; }
+        public long duration { get; set; }
+    }
+    public class NeSongSearch : NeResponse { public NeSongSearchResult result { get; set; } }
+    public class NeSongSearchResult { public NeSong[] songs { get; set; } }
+    public class NeLyricText { public string lyric { get; set; } }
+    public class NeLyric : NeResponse
+    {
+        public NeLyricText lrc { get; set; }
+        public NeLyricText tlyric { get; set; }
+        public bool nolyric { get; set; }
+        public bool uncollected { get; set; }
+    }
     public class NeIntroSection { public string ti { get; set; } public string txt { get; set; } }
     public class NeIntro : NeResponse { public string briefDesc { get; set; } public NeIntroSection[] introduction { get; set; } }
 
@@ -302,6 +321,61 @@ namespace BetterTheEmby.NetEase
         public async Task<NeAlbum> GetAlbum(string id, CancellationToken cancellationToken)
         {
             return (await Get<NeAlbumDetail>("api/album/" + Uri.EscapeDataString(id), "v1/album/" + Uri.EscapeDataString(id), new Dictionary<string, string>(), cancellationToken).ConfigureAwait(false))?.album;
+        }
+
+        public async Task<NeSong[]> SearchSongs(string query, CancellationToken cancellationToken)
+        {
+            var found = await Get<NeSongSearch>("api/search/get/web?type=1&limit=10&s=" + Uri.EscapeDataString(query), "search/get", Search(query, "1"), cancellationToken).ConfigureAwait(false);
+            return found?.result?.songs ?? new NeSong[0];
+        }
+
+        public Task<NeLyric> GetLyric(long id, CancellationToken cancellationToken)
+        {
+            return Get<NeLyric>("api/song/lyric?id=" + Id(id) + "&lv=1&tv=1", "song/lyric",
+                new Dictionary<string, string> { ["id"] = Id(id), ["lv"] = "-1", ["tv"] = "-1" }, cancellationToken);
+        }
+
+        /// <summary>The song with exactly this title by one of these artists (and about this long, when known).</summary>
+        public async Task<NeSong> FindSong(string title, string[] artists, long durationMs, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(title)) return null;
+            var queries = new List<string>();
+            var lead = (artists ?? new string[0]).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a));
+            if (lead != null) queries.Add(title.Trim() + " " + SeveralArtists.Split(lead)[0].Trim());
+            queries.Add(title.Trim());
+            foreach (var query in queries.Distinct())
+            {
+                var hit = PickSong(title, artists, durationMs, await SearchSongs(query, cancellationToken).ConfigureAwait(false));
+                if (hit != null) return hit;
+            }
+            return null;
+        }
+
+        /// <summary>The lyrics of a song as one LRC text: the original lines, each translated line after the line it
+        /// translates (same timestamp); null without lyrics.</summary>
+        public static string MergeLyrics(NeLyric lyric)
+        {
+            var original = lyric?.lrc?.lyric;
+            if (lyric == null || lyric.nolyric || string.IsNullOrWhiteSpace(original)) return null;
+            var translated = lyric.tlyric?.lyric;
+            return string.IsNullOrWhiteSpace(translated) ? original : original.TrimEnd() + "\n" + translated;
+        }
+
+        // the same title (a bracketed remark such as "(Live)" must match too), an artist in common when both name
+        // some, and no more than 3 s apart when the length is known
+        public static NeSong PickSong(string title, string[] artists, long durationMs, IEnumerable<NeSong> found)
+        {
+            var want = Norm(title);
+            var ours = new HashSet<string>((artists ?? new string[0]).SelectMany(a => SeveralArtists.Split(a ?? string.Empty)).Select(Norm).Where(n => n.Length > 0));
+            foreach (var song in found ?? Enumerable.Empty<NeSong>())
+            {
+                if (song == null || Norm(song.name) != want) continue;
+                var theirs = (song.artists ?? new NeArtist[0]).SelectMany(NamesOf).Select(Norm).Where(n => n.Length > 0).ToList();
+                if (ours.Count > 0 && theirs.Count > 0 && !theirs.Any(ours.Contains)) continue;
+                if (durationMs > 0 && song.duration > 0 && Math.Abs(song.duration - durationMs) > 3000) continue;
+                return song;
+            }
+            return null;
         }
 
         /// <summary>The artist with this NetEase id, or the one whose name matches exactly.</summary>

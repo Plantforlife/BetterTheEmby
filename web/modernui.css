@@ -251,6 +251,14 @@ html.mui .cardOverlayButton-br .cardOverlayButton-fab {
     backdrop-filter: blur(10px);
 }
 
+/* a card's buttons are blurred only while they show (the card under the pointer or focused): a page holds a few hundred
+   of them, and unseen blurs still cost the browser a pass every frame something under them moves (the banner, a
+   crossfade), which kept an idle home page at about 8% of a core */
+html.mui .card:not(:hover):not(:focus-within) .cardOverlayButton-fab {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
 /* resume progress: an inset rounded bar */
 html.mui .card .innerCardFooter .itemProgressBar {
     height: 4px !important;
@@ -858,7 +866,8 @@ html.mui.mui-pagebg .mui-sl-shade {
     animation: mui-dotfill var(--mui-sl-ms, 8000ms) linear both;
 }
 
-.mui-spotlight.is-paused .mui-sl-dot.is-active::after {
+.mui-spotlight.is-paused .mui-sl-dot.is-active::after,
+.mui-spotlight.is-paused .mui-sl-slide.is-active img {
     animation-play-state: paused;
 }
 

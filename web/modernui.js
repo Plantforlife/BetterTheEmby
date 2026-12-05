@@ -14,7 +14,7 @@
     var DISABLED_KEY = 'modernui.disabled';
     // the plugin's settings (its settings page); everything is on when they are missing
     var SETTINGS = Object.assign({
-        modernUI: true, phoneLayout: false, simplifyTabs: true, seriesTab: true, artistFeed: true, folderTabs: '',
+        modernUI: true, phoneLayout: false, simplifyTabs: true, seriesTab: false, artistFeed: false, folderTabs: '',
         smartSearch: true, pinyinSearch: true, pinyinIndex: true, shortVersionNames: true,
         externalPlayer: false, externalPlayerPackage: 'xyz.mpv.rex', externalPlayerMenu: false
     }, window.BetterTheEmbySettings || {});
@@ -1275,6 +1275,7 @@
         titleLists = {};
         albumArtistLists = {};
         shelfCache = {};
+        refreshFolderTabs();
         heroCarry = null;
         hoverCard = pinnedCard = null;
         clearTimeout(hoverTimer);
@@ -2187,7 +2188,23 @@
     //      "shelves": [{ "folder": "场景OST", "tab": "地区OST" }, { "folder": "EP", "tab": "EP" }] }]
     // library: the library's name, or /a regular expression/; allTab: an extra first tab with every shelf; hide:
     // a regular expression for albums to leave out; stripPrefix: what every album title starts with, left off.
-    var FOLDER_TABS = parseFolderTabs(SETTINGS.folderTabs);
+    // They come from the server only for a signed-in user (BetterTheEmby/FolderTabs; the settings script anyone can
+    // read leaves them out, as they name libraries and folders); the last ones are kept in this browser, so a
+    // library's tabs are right from the first page that opens.
+    var FOLDER_TABS_KEY = 'bte.folderTabs';
+    var FOLDER_TABS = parseFolderTabs(SETTINGS.folderTabs || storedFolderTabs());
+    var folderTabsAsked = '';
+    function storedFolderTabs() { try { return localStorage.getItem(FOLDER_TABS_KEY) || ''; } catch (e) { return ''; } }
+    function refreshFolderTabs() {
+        var a = api(), uid = a && a.getCurrentUserId && a.getCurrentUserId();
+        if (!uid || folderTabsAsked === uid) return;
+        folderTabsAsked = uid;
+        a.getJSON(a.getUrl('BetterTheEmby/FolderTabs')).then(function (r) {
+            var text = r && r.FolderTabs || '';
+            try { if (text) localStorage.setItem(FOLDER_TABS_KEY, text); else localStorage.removeItem(FOLDER_TABS_KEY); } catch (e) { }
+            FOLDER_TABS = parseFolderTabs(text);
+        }, function () { folderTabsAsked = ''; });
+    }
     function parseFolderTabs(text) {
         if (!text) return [];
         var list;

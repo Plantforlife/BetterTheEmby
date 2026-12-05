@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Logging;
 
@@ -47,9 +48,16 @@ namespace BetterTheEmby
 
         public static WebInjector Current { get; private set; }
 
-        public WebInjector(IApplicationPaths paths, ILogManager logManager)
+        /// <summary>Emby versions the plugin has been tried on; on another one it still runs, with a warning in the log
+        /// and on its settings page (the web client's structure may differ).</summary>
+        public static readonly string[] TestedEmbyVersions = { "4.9.5.0", "4.10.2.0" };
+
+        private readonly IServerApplicationHost _host;
+
+        public WebInjector(IApplicationPaths paths, ILogManager logManager, IServerApplicationHost host)
         {
             _paths = paths;
+            _host = host;
             _logger = logManager.GetLogger("BetterTheEmby");
             Current = this;
         }
@@ -60,6 +68,10 @@ namespace BetterTheEmby
 
         public void Run()
         {
+            var version = _host?.ApplicationVersion?.ToString() ?? string.Empty;
+            if (Array.IndexOf(TestedEmbyVersions, version) < 0)
+                _logger.Warn("Emby {0} has not been tried with this plugin (tried: {1}); pages may look wrong, and each part can be turned off in its settings",
+                    version, string.Join(", ", TestedEmbyVersions));
             try
             {
                 Inject();
@@ -161,7 +173,9 @@ namespace BetterTheEmby
             }
         }
 
-        // The settings the web client reads (window.BetterTheEmbySettings); the NetEase ones stay on the server.
+        // The settings the web client reads (window.BetterTheEmbySettings): anyone can load this script (the sign-in page
+        // needs it), so it holds switches only. The folder tabs, which name libraries and folders, come from
+        // GET /BetterTheEmby/FolderTabs to a signed-in user; the NetEase ones stay on the server.
         private static byte[] SettingsScript()
         {
             var c = Plugin.Instance?.Configuration ?? new PluginConfiguration();
@@ -178,14 +192,14 @@ namespace BetterTheEmby
                 simplifyTabs = c.SimplifyLibraryTabs,
                 seriesTab = c.EnableSeriesTab,
                 artistFeed = c.EnableArtistFeed,
-                folderTabs = c.FolderTabs ?? string.Empty,
                 shortVersionNames = c.EnableShortVersionNames,
                 externalPlayer = c.EnableExternalPlayer,
                 externalPlayerPackage = c.ExternalPlayerPackage ?? string.Empty,
                 externalPlayerMenu = c.EnableExternalPlayerMenu,
                 smartSearch = c.EnableSmartSearch,
                 pinyinSearch = c.EnablePinyinSearch,
-                pinyinIndex = c.EnablePinyinIndex
+                pinyinIndex = c.EnablePinyinIndex,
+                testedEmby = TestedEmbyVersions
             };
             return Encoding.UTF8.GetBytes("// BetterTheEmby settings, written by the server plugin (change them in its settings page)\nwindow.BetterTheEmbySettings = " +
                 JsonSerializer.Serialize(settings) + ";\n");

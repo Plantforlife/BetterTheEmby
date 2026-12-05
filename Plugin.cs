@@ -21,6 +21,10 @@ namespace BetterTheEmby
         /// (its lyrics need Emby Premiere). Emby's own lyrics come first; nothing of Emby's licensing is changed.</summary>
         public bool EnablePluginLyrics { get; set; } = true;
 
+        /// <summary>For a song without lyrics in its files: look them up on NetEase Cloud Music by title, artists and length
+        /// (needs <see cref="EnablePluginLyrics"/>); kept in Emby's cache folder.</summary>
+        public bool EnableOnlineLyrics { get; set; } = true;
+
         /// <summary>Film grain over the music player's background, 0 to 100 (0 keeps an invisible layer against colour bands).</summary>
         public int GrainStrength { get; set; } = 20;
 
@@ -46,10 +50,10 @@ namespace BetterTheEmby
         public bool SimplifyLibraryTabs { get; set; } = true;
 
         /// <summary>A "Series" tab in video libraries, built from Emby collections.</summary>
-        public bool EnableSeriesTab { get; set; } = true;
+        public bool EnableSeriesTab { get; set; } = false;
 
         /// <summary>An "Artists" tab in music libraries: one row per artist with photo, biography and albums.</summary>
-        public bool EnableArtistFeed { get; set; } = true;
+        public bool EnableArtistFeed { get; set; } = false;
 
         /// <summary>
         /// Music libraries whose tabs come from their folders, as JSON (see the README): which library, its tabs and
