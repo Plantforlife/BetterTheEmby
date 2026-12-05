@@ -1,0 +1,841 @@
+/* ---------- our library tabs (series, artist feed, Genshin OST) ---------- */
+
+/* only while it is the active tab: Emby hides the others with .tabContent:not(.is-active) */
+html.mui .tabContent.mui-tab.is-active {
+    display: block;
+}
+
+html.mui .tabContent.mui-tab {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+html.mui .mui-tabempty {
+    max-width: 34em;
+    margin: 12vh auto 0;
+    text-align: center;
+    color: rgba(255, 255, 255, .62);
+}
+
+html.mui .mui-tabempty h2 {
+    color: #fff;
+    font-size: 1.5em;
+    margin: 0 0 .5em;
+}
+
+/* a horizontal strip of cards that scrolls sideways */
+html.mui .mui-cardrow {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding: 10px 2px 6px;
+    margin: -10px -2px -6px;
+}
+
+html.mui .mui-cardrow::-webkit-scrollbar {
+    display: none;
+}
+
+html.mui .mui-cardrow > .card {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+}
+
+html.mui .mui-cardrow > .squareCard {
+    width: clamp(9.5em, 15vw, 12.5em);
+}
+
+html.mui .mui-cardrow > .portraitCard {
+    width: clamp(8.5em, 12vw, 11em);
+}
+
+/* Genshin OST sections */
+html.mui .mui-gsec + .mui-gsec {
+    margin-top: 2.2em;
+}
+
+html.mui .mui-gsec-title {
+    display: flex;
+    align-items: baseline;
+    gap: .5em;
+    margin: 0 0 .6em .2em;
+    font-size: 1.45em;
+    font-weight: 700;
+}
+
+html.mui .mui-gsec-count {
+    font-size: .6em;
+    font-weight: 600;
+    color: rgba(255, 255, 255, .5);
+}
+
+/* series: a picture on the left; on the right what it is, then a row of cards */
+html.mui .mui-series {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: var(--mui-panel-pic) minmax(0, 1fr);
+    column-gap: clamp(1.1em, 2.4vw, 2em);
+    padding: clamp(1em, 2vw, 1.6em);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, .045);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+    overflow: hidden;
+}
+
+/* series: the cover (portrait) on the left; name, facts, genres and what it is about; then its entries */
+html.mui .mui-series {
+    --mui-panel-pic: clamp(9em, 16vw, 14em);
+    margin-bottom: 1.6em;
+}
+
+/* the newest entry's backdrop, blurred into a faint tint behind the panel */
+html.mui .mui-series::before {
+    content: "";
+    position: absolute;
+    inset: -40px;
+    z-index: -1;
+    background: var(--mui-series-art, none) center / cover no-repeat;
+    filter: blur(40px) saturate(1.3);
+    opacity: .3;
+}
+
+html.mui .mui-series-cover {
+    align-self: start;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .06);
+    cursor: pointer;
+    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .08);
+    transition: transform .4s var(--mui-ease), box-shadow .4s var(--mui-ease);
+}
+
+html.mui .mui-series-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    html.mui .mui-series-cover:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 24px 50px -18px rgba(0, 0, 0, .9), inset 0 0 0 1px rgba(255, 255, 255, .12);
+    }
+}
+
+html.mui .mui-series-cover:active {
+    transform: scale(.97);
+}
+
+html.mui .mui-series-side {
+    min-width: 0;
+}
+
+html.mui .mui-series-name {
+    margin: 0;
+    font-size: clamp(1.5em, 2.6vw, 2.1em);
+    font-weight: 800;
+    letter-spacing: -.01em;
+    cursor: pointer;
+}
+
+html.mui .mui-series-meta {
+    margin-top: .3em;
+    color: rgba(255, 255, 255, .72);
+    font-weight: 600;
+}
+
+html.mui .mui-series-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4em;
+    margin-top: .7em;
+}
+
+html.mui .mui-series-chips span {
+    padding: .2em .7em;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .09);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+    color: rgba(255, 255, 255, .8);
+    font-size: .85em;
+    font-weight: 600;
+}
+
+html.mui .mui-series-about {
+    margin: .75em 0 0;
+    max-width: 56em;
+    color: rgba(255, 255, 255, .74);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    cursor: pointer;
+    white-space: pre-line;
+}
+
+html.mui .mui-series-about.is-open {
+    -webkit-line-clamp: unset;
+}
+
+html.mui .mui-series-row {
+    margin-top: 1.1em;
+}
+
+html.mui .mui-series .mui-cardrow > .portraitCard {
+    width: clamp(7.5em, 10vw, 9.5em);
+}
+
+/* phones: a smaller picture beside the text, the card row under both */
+@media (max-width: 40em) {
+    html.mui .mui-series {
+        --mui-panel-pic: 7em;
+    }
+
+    html.mui .mui-series-row {
+        grid-column: 1 / -1;
+    }
+
+    html.mui .mui-series-side {
+        display: contents;
+    }
+
+    html.mui .mui-series-about {
+        -webkit-line-clamp: 2;
+    }
+}
+
+html.mui .mui-feed-more {
+    height: 1px;
+}
+
+/* the drawer's collections list (collections stay reachable from the libraries) */
+html.mui .mainDrawer .navDrawerCollapseSection:has([data-listtype="collections"]) {
+    display: none !important;
+}
+
+/* the moment a flying poster hands over to the page's own picture: that one appears at once, under the copy */
+html.mui .mui-landing img.cardImage,
+html.mui .mui-landing .cardImageContainer {
+    transition: none !important;
+    animation: none !important;
+}
+
+/* ---------- artists: a vertical feed of artist rows ----------
+   No boxes: each artist is a row across the whole width. On the left the photo, a square with soft corners; on
+   the right the name, album count and genres, the biography, and the albums. Light from the photo's colours
+   glows behind it. */
+
+html.mui .mui-feed {
+    display: flex;
+    flex-direction: column;
+}
+
+html.mui .mui-feed-more {
+    height: 1px;
+}
+
+html.mui .mui-artist {
+    --mui-card: clamp(11em, 13vw, 15em);
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: var(--mui-card) minmax(0, 1fr);
+    column-gap: clamp(1.5em, 3vw, 3em);
+    padding: clamp(1.5em, 2.4vw, 2.2em) 0;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 20em;
+}
+
+html.mui .mui-artist + .mui-artist {
+    border-top: 1px solid rgba(255, 255, 255, .07);
+}
+
+/* the glow: the photo, blurred, behind it, fading out */
+html.mui .mui-artist::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--mui-card) * -.4);
+    width: calc(var(--mui-card) * 2.8);
+    background: var(--mui-panel-art, none) center / cover no-repeat;
+    filter: blur(60px) saturate(1.6);
+    opacity: .38;
+    -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent);
+    mask-image: radial-gradient(closest-side, #000 30%, transparent);
+    pointer-events: none;
+}
+
+/* the photo */
+html.mui .mui-artist-face {
+    position: relative;
+    align-self: start;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    isolation: isolate;
+    background: #1d1d1f;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+    box-shadow: 0 22px 44px -26px rgba(0, 0, 0, .9);
+    transition: transform .35s var(--mui-ease), box-shadow .35s var(--mui-ease);
+}
+
+html.mui .mui-artist-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1);
+    pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    html.mui .mui-artist-face:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 28px 50px -26px rgba(0, 0, 0, .95);
+    }
+}
+
+html.mui .mui-artist-face:active {
+    transform: scale(.98);
+}
+
+html.mui .mui-artist-face img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+    animation: mui-face-in .45s var(--mui-ease) both;
+}
+
+@keyframes mui-face-in {
+    from { opacity: 0; transform: scale(1.05); }
+    to { opacity: 1; transform: none; }
+}
+
+/* no photo: a colour of its own, then the newest cover, blurred, with the initial on it */
+html.mui .mui-artist-face.is-initial {
+    background: var(--mui-face-tone, #2a2a2e);
+}
+
+html.mui .mui-artist-face.is-cover::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    z-index: -1;
+    background: var(--mui-face-art) center / cover no-repeat;
+    filter: blur(22px) saturate(1.4) brightness(.72);
+    animation: mui-face-in .45s var(--mui-ease) both;
+}
+
+html.mui .mui-artist-initial {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: calc(var(--mui-card) * .36);
+    font-weight: 800;
+    line-height: 1;
+    color: rgba(255, 255, 255, .9);
+    text-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+}
+
+/* the right side: name, then count and genres */
+html.mui .mui-artist-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+html.mui .mui-artist-name {
+    margin: 0;
+    font-size: clamp(1.5em, 2.2vw, 2.1em);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -.015em;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+html.mui .mui-artist-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45em;
+    margin-top: .5em;
+}
+
+html.mui .mui-artist-count {
+    margin-right: .35em;
+    color: rgba(255, 255, 255, .6);
+    font-size: .9em;
+    font-weight: 600;
+}
+
+html.mui .mui-artist-count:empty {
+    display: none;
+}
+
+html.mui .mui-artist-tag {
+    padding: .22em .75em;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .08);
+    color: rgba(255, 255, 255, .75);
+    font-size: .8em;
+    font-weight: 600;
+}
+
+html.mui .mui-artist-about {
+    margin-top: .8em;
+}
+
+html.mui .mui-artist-bio {
+    margin: 0;
+    color: rgba(255, 255, 255, .74);
+    font-size: .98em;
+    line-height: 1.75;
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+html.mui .mui-artist-bio.is-open {
+    -webkit-line-clamp: unset;
+}
+
+html.mui .mui-artist-bio.is-empty {
+    display: none;
+}
+
+html.mui .mui-artist-more {
+    display: inline-block;
+    margin-top: .25em;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    font: inherit;
+    font-size: .88em;
+    font-weight: 700;
+    opacity: .7;
+    cursor: pointer;
+    transition: opacity .2s ease;
+}
+
+html.mui .mui-artist-more:hover {
+    opacity: 1;
+}
+
+html.mui .mui-artist-albums {
+    margin-top: auto;
+    padding-top: 1.1em;
+    min-height: 3em;
+}
+
+html.mui .mui-artist .mui-cardrow > .squareCard {
+    width: clamp(8.5em, 9.4vw, 10.5em);
+}
+
+/* phones: the photo small, beside the name; the biography and albums under both */
+@media (max-width: 40em) {
+    html.mui .mui-artist {
+        --mui-card: 5.6em;
+        grid-template-columns: var(--mui-card) minmax(0, 1fr);
+        column-gap: 1em;
+        padding: 1.2em 0;
+    }
+
+    html.mui .mui-artist-main {
+        display: contents;
+    }
+
+    html.mui .mui-artist-head {
+        grid-column: 2;
+        align-self: center;
+        min-width: 0;
+    }
+
+    html.mui .mui-artist-name {
+        font-size: 1.3em;
+    }
+
+    html.mui .mui-artist-about,
+    html.mui .mui-artist-albums {
+        grid-column: 1 / -1;
+    }
+
+    html.mui .mui-artist-face {
+        border-radius: 12px;
+    }
+
+    html.mui .mui-artist::before {
+        left: -2em;
+        width: 14em;
+    }
+
+    html.mui .mui-artist .mui-cardrow > .squareCard {
+        width: 7.6em;
+    }
+}
+
+/* ---------- artist pages ---------- */
+
+/* the photo as a square with soft corners, like the artist feed; no photo: the newest cover, blurred, with the initial */
+html.mui .mui-artistpage .detailImageContainer .cardImageContainer {
+    border-radius: 18px !important;
+    background-position: 50% 25%;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 30px 60px -30px rgba(0, 0, 0, .9) !important;
+}
+
+html.mui .mui-artistpage .detailImageContainer .cardImageContainer.mui-hasart {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: #1d1d1f !important;
+}
+
+html.mui .mui-artistpage .detailImageContainer .cardImageContainer.mui-hasart::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    z-index: -1;
+    background: var(--mui-face-art) center / cover no-repeat;
+    filter: blur(26px) saturate(1.4) brightness(.72);
+}
+
+html.mui .mui-artistpage .detailImageContainer .cardImageContainer.mui-hasart .cardImageIcon {
+    display: none;
+}
+
+html.mui .mui-artistpage .mui-page-initial {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 6em;
+    font-weight: 800;
+    color: rgba(255, 255, 255, .9);
+    text-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+}
+
+html.mui .mui-about {
+    margin-top: 1.2em;
+}
+
+html.mui .mui-about-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: clamp(1.2em, 2.4vw, 2em) clamp(1.3em, 2.8vw, 2.4em);
+    border-radius: 24px;
+    background: rgba(255, 255, 255, .045);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+
+html.mui .mui-about-card::before {
+    content: "";
+    position: absolute;
+    inset: -40px;
+    z-index: -1;
+    background: var(--mui-panel-art, none) center / cover no-repeat;
+    filter: blur(50px) saturate(1.4);
+    opacity: .28;
+}
+
+html.mui .mui-about-text {
+    color: rgba(255, 255, 255, .82);
+    font-size: 1.02em;
+    line-height: 1.85;
+}
+
+html.mui .mui-about-text p {
+    margin: 0 0 .7em;
+    break-inside: avoid-column;
+}
+
+html.mui .mui-about-text p:last-child {
+    margin-bottom: 0;
+}
+
+/* a long biography reads in two columns on wide screens */
+@media (min-width: 75em) {
+    html.mui .mui-about-card.is-long .mui-about-text {
+        column-count: 2;
+        column-gap: 3em;
+    }
+}
+
+html.mui .mui-about-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5em;
+    margin-top: 1.2em;
+    padding-top: 1em;
+    border-top: 1px solid rgba(255, 255, 255, .08);
+}
+
+html.mui .mui-about-facts span,
+html.mui .mui-about-src {
+    padding: .25em .8em;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .08);
+    color: rgba(255, 255, 255, .75);
+    font-size: .85em;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+html.mui .mui-about-src {
+    margin-left: auto;
+    color: rgba(255, 255, 255, .85);
+    transition: background .2s ease;
+}
+
+html.mui .mui-about-src:hover {
+    background: rgba(255, 255, 255, .16);
+}
+
+/* ---------- Genshin OST: a header per category, albums as wide tiles ---------- */
+
+html.mui .mui-gs-head {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 2em;
+    min-height: 13em;
+    margin-bottom: 1.6em;
+    padding: clamp(1.4em, 3vw, 2.4em) clamp(1.4em, 3vw, 2.6em);
+    border-radius: 26px;
+    background: rgba(255, 255, 255, .045);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+
+html.mui .mui-gs-head::before,
+html.mui .mui-gs-tile::before {
+    content: "";
+    position: absolute;
+    inset: -40px;
+    z-index: -1;
+    background: var(--mui-panel-art, none) center / cover no-repeat;
+    filter: blur(50px) saturate(1.4);
+    opacity: .35;
+}
+
+html.mui .mui-gs-headtext {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+html.mui .mui-gs-name {
+    margin: 0;
+    font-size: clamp(2em, 3.6vw, 3em);
+    font-weight: 800;
+    letter-spacing: -.015em;
+}
+
+html.mui .mui-gs-meta {
+    margin-top: .4em;
+    color: rgba(255, 255, 255, .7);
+    font-size: 1.05em;
+    font-weight: 600;
+}
+
+html.mui .mui-gs-actions {
+    margin-top: 1.3em;
+}
+
+/* the covers, fanned out */
+html.mui .mui-gs-fan {
+    position: relative;
+    flex: 0 0 auto;
+    width: clamp(12em, 24vw, 22em);
+    height: clamp(8.5em, 12vw, 11em);
+}
+
+html.mui .mui-gs-fan img {
+    position: absolute;
+    top: 50%;
+    right: calc(var(--i) * clamp(2.4em, 4.2vw, 3.8em));
+    width: clamp(7.5em, 11vw, 10em);
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 14px;
+    box-shadow: 0 18px 36px -14px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .1);
+    transform: translateY(-50%) rotate(calc(var(--i) * -4deg)) scale(calc(1 - var(--i) * .07));
+    z-index: calc(10 - var(--i));
+    filter: brightness(calc(1 - var(--i) * .12));
+}
+
+html.mui .mui-gs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 25em), 1fr));
+    gap: 1.1em;
+}
+
+html.mui .mui-gs-tile {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: clamp(7.5em, 9vw, 9.5em) minmax(0, 1fr);
+    gap: 1.2em;
+    align-items: start;
+    padding: 1em;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, .045);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+    cursor: pointer;
+    outline: none;
+    transition: transform .35s var(--mui-ease), background-color .25s ease, box-shadow .35s var(--mui-ease);
+}
+
+html.mui .mui-gs-tile::before {
+    opacity: .22;
+    transition: opacity .35s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    html.mui .mui-gs-tile:hover {
+        transform: translateY(-3px);
+        background-color: rgba(255, 255, 255, .07);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 22px 40px -22px rgba(0, 0, 0, .8);
+    }
+
+    html.mui .mui-gs-tile:hover::before {
+        opacity: .38;
+    }
+}
+
+html.mui .mui-gs-tile:focus-visible {
+    box-shadow: inset 0 0 0 2px #fff;
+}
+
+html.mui .mui-gs-tile:active {
+    transform: scale(.985);
+}
+
+html.mui .mui-gs-cover {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .06);
+    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .08);
+}
+
+html.mui .mui-gs-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+html.mui .mui-gs-play {
+    position: absolute;
+    right: .5em;
+    bottom: .5em;
+    width: 2.6em;
+    height: 2.6em;
+    font-size: .9em;
+    opacity: 0;
+    transform: translateY(6px) scale(.9);
+    transition: opacity .25s ease, transform .3s var(--mui-ease);
+}
+
+html.mui .mui-gs-tile:hover .mui-gs-play,
+html.mui .mui-gs-tile:focus-within .mui-gs-play {
+    opacity: 1;
+    transform: none;
+}
+
+html.mui .mui-gs-info {
+    min-width: 0;
+    padding-top: .15em;
+}
+
+html.mui .mui-gs-title {
+    margin: 0;
+    font-size: 1.15em;
+    font-weight: 800;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+html.mui .mui-gs-tmeta {
+    margin-top: .25em;
+    color: rgba(255, 255, 255, .55);
+    font-size: .85em;
+    font-weight: 600;
+}
+
+html.mui .mui-gs-tracks {
+    margin: .7em 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gs;
+    font-size: .86em;
+    color: rgba(255, 255, 255, .72);
+}
+
+html.mui .mui-gs-tracks li {
+    counter-increment: gs;
+    padding: .18em 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+html.mui .mui-gs-tracks li::before {
+    content: counter(gs);
+    display: inline-block;
+    width: 1.6em;
+    color: rgba(255, 255, 255, .38);
+    font-variant-numeric: tabular-nums;
+}
+
+html.mui .mui-gs-tracks li.mui-gs-rest {
+    color: rgba(255, 255, 255, .4);
+}
+
+html.mui .mui-gs-tracks li.mui-gs-rest::before {
+    content: "";
+}
+
+@media (max-width: 40em) {
+    html.mui .mui-gs-fan {
+        display: none;
+    }
+
+    html.mui .mui-gs-head {
+        min-height: 0;
+    }
+}
+

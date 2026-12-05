@@ -1,0 +1,241 @@
+/* ---------- art behind the page: a library's on its pages, a video's on its details ---------- */
+
+#mui-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    contain: strict;
+    overflow: hidden;
+}
+
+#mui-bg > div {
+    position: absolute;
+    inset: -80px;
+    background-size: cover;
+    background-position: center;
+    /* --mui-bgb: modernui.js dims bright art more than dark art */
+    filter: blur(48px) saturate(1.35) brightness(var(--mui-bgb, .4));
+    opacity: 0;
+    transition: opacity .9s ease;
+    will-change: opacity;
+}
+
+/* on library pages less blurred and a little brighter, so it reads as the library's art */
+#mui-bg > div.mui-lib {
+    filter: blur(22px) saturate(1.45) brightness(var(--mui-bgb, .5));
+}
+
+#mui-bg > div.mui-on {
+    opacity: 1;
+}
+
+#mui-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 90% at 50% 0%, transparent 40%, rgba(0, 0, 0, .45) 100%);
+    opacity: 0;
+    transition: opacity .9s ease;
+}
+
+html.mui-pagebg #mui-bg::after {
+    opacity: 1;
+}
+
+html.mui.mui-pagebg .mainDrawer.drawer-docked {
+    background: rgba(0, 0, 0, .2) !important;
+}
+
+/* ---------- item details: backdrop hero over a blurred copy of the art ---------- */
+
+html.mui .mui-hero {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: min(82vh, 60vw);
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, #000 50%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 50%, transparent 100%);
+    will-change: transform, opacity;
+}
+
+html.mui .mui-hero img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 22%;
+    opacity: 0;
+    transition: opacity .8s ease;
+}
+
+html.mui .mui-hero img.mui-ld {
+    opacity: 1;
+    animation: mui-heroin 1.6s var(--mui-ease-out) both;
+}
+
+/* the backdrop the page we came from had (a season and its show share one): it stays as it is */
+html.mui .mui-hero.mui-hero-still img {
+    opacity: 1;
+    animation: none;
+    transition: none;
+}
+
+/* a carried-over backdrop that the new page doesn't share fades out under the new one */
+html.mui .mui-hero.mui-hero-leaving {
+    opacity: 0 !important;
+    transition: opacity .7s ease;
+}
+
+@keyframes mui-heroin {
+    from { transform: scale(1.06); }
+    to { transform: none; }
+}
+
+html.mui .mui-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, .84) 0%, rgba(0, 0, 0, .6) 36%, rgba(0, 0, 0, .16) 66%, rgba(0, 0, 0, 0) 82%),
+        linear-gradient(0deg, rgba(0, 0, 0, .6) 0%, rgba(0, 0, 0, 0) 48%),
+        linear-gradient(180deg, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, 0) 24%);
+}
+
+/* The content sits over the backdrop. The page gets its own stacking context so that this z-index stays inside
+   it: in the page's stacking it tied with the header's z-index 1 and, coming later, covered the back button. */
+html.mui .mui-hashero {
+    isolation: isolate;
+}
+
+html.mui .mui-hashero .itemMainScrollSlider {
+    position: relative;
+    z-index: 1;
+}
+
+/* the poster and text sit over the lower part of the backdrop */
+html.mui .mui-hashero .detailMainContainer {
+    margin-top: clamp(3em, 26vh, 18em);
+}
+
+html.mui .mui-hashero .detailMainContainerParent-fade {
+    background: none !important;
+}
+
+html.mui.mui-videoitem .detailImageContainer .cardImageContainer,
+html.mui.mui-videoitem .detailImageContainer .cardContent,
+html.mui.mui-videoitem .detailImageContainer img {
+    border-radius: 12px !important;
+}
+
+html.mui.mui-videoitem .detailImageContainer .cardImageContainer {
+    box-shadow: 0 24px 50px -18px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .1) !important;
+}
+
+html.mui.mui-videoitem .detailImageContainer .card {
+    contain: inline-size layout style !important;
+}
+
+html.mui .mui-detail-logo {
+    display: block;
+    max-width: min(30em, 92%);
+    max-height: 9em;
+    width: auto;
+    height: auto;
+    margin: 0 0 .5em;
+    object-fit: contain;
+    object-position: left bottom;
+    filter: drop-shadow(0 4px 22px rgba(0, 0, 0, .6));
+    animation: mui-fadeup .7s var(--mui-ease) both;
+}
+
+html.mui .mui-haslogo .itemName-primary {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+html.mui.mui-videoitem.mui-haslogo-page .skinHeader:not(.headroom-scrolling) .pageTitleWithLogo {
+    opacity: 0;
+}
+
+html.mui .mui-hashero .detailTextContainer {
+    text-shadow: 0 1px 14px rgba(0, 0, 0, .45);
+}
+
+html.mui .mui-hashero .overview-text {
+    color: rgba(255, 255, 255, .82);
+    line-height: 1.7;
+}
+
+/* below 50em Emby shows its own backdrop strip above the text: keep that one, fade it into the blurred art */
+@media all and (max-width: 49.99em) {
+    html.mui .mui-hero {
+        display: none;
+    }
+
+    html.mui .mui-hashero .detailMainContainer {
+        margin-top: 0;
+    }
+
+    html.mui.mui-videoitem .itemBackdropContainer {
+        -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+        mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+    }
+}
+
+@keyframes mui-fadeup {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ---------- a poster flying between its card and the detail page (modernui.js) ---------- */
+
+.mui-fly {
+    position: fixed;
+    z-index: 1000;
+    overflow: hidden;
+    pointer-events: none;
+    background: #18181b;
+    box-shadow: 0 30px 60px -22px rgba(0, 0, 0, .85), 0 0 0 1px rgba(255, 255, 255, .08);
+    contain: strict;
+}
+
+.mui-fly img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.mui-fly img.mui-sharp {
+    opacity: 0;
+    transition: opacity .25s ease;
+}
+
+.mui-fly img.mui-sharp.mui-ld {
+    opacity: 1;
+}
+
+.mui-fly.mui-fly-out {
+    opacity: 0;
+    transition: opacity .22s ease;
+}
+
+/* the real picture stays hidden while the copy is on its way to it */
+html.mui-fly-detail .itemView:not(.hide) .detailImageContainer-main .card,
+.mui-fly-target.mui-series-cover,
+.mui-fly-target .cardImageContainer,
+.mui-fly-target .cardOverlayContainer,
+.mui-fly-target .listItemImage,
+.mui-fly-target .mui-gs-cover {
+    opacity: 0 !important;
+}
+

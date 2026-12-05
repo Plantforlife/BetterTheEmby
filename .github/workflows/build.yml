@@ -1,0 +1,63 @@
+# Builds the plugin on every push and pull request, runs the tests, and keeps the DLL as an artifact.
+# A tag vX.Y.Z[.W] builds the release (the version in BetterTheEmby.csproj, which must match the tag) and opens a
+# draft GitHub release with the DLL attached; the notes are written by hand before publishing it.
+name: build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the commit count is the fourth version number of a working build
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build tools (esbuild minifies the web files)
+        run: npm ci
+
+      - name: Emby's assemblies to compile against (from the official image; not part of this repository)
+        run: |
+          mkdir -p ref
+          docker create --name emby emby/embyserver:4.9.5.0
+          for f in MediaBrowser.Common MediaBrowser.Controller MediaBrowser.Model; do docker cp emby:/system/$f.dll ref/; done
+          docker rm emby
+
+      - name: Release version matches the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' BetterTheEmby.csproj)
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, csproj $v"; exit 1; }
+
+      - name: Build
+        run: dotnet build BetterTheEmby.csproj -c Release ${{ startsWith(github.ref, 'refs/tags/v') && '-p:BteRelease=true' || '' }}
+
+      - name: Test
+        run: dotnet test tests/BetterTheEmby.Tests -c Release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterTheEmby
+          path: bin/Release/netstandard2.0/BetterTheEmby.dll
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" bin/Release/netstandard2.0/BetterTheEmby.dll --draft --title "BetterTheEmby ${GITHUB_REF_NAME#v}" --notes "Release notes to be written; see CHANGELOG.md."

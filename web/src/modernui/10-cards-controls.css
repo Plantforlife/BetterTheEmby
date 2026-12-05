@@ -1,0 +1,381 @@
+/* ---------- cards (rows and grids; the album/player covers belong to Album Tint) ---------- */
+
+/* Emby gives every card paint containment, which would cut off the lift and its shadow */
+html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card {
+    contain: inline-size layout style !important;
+}
+
+html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card .cardContent,
+html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card .cardImageContainer,
+html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card .cardOverlayContainer {
+    border-radius: var(--mui-radius) !important;
+}
+
+html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card .cardImageContainer {
+    background-color: rgba(255, 255, 255, .055);
+}
+
+/* the images fade in once they have loaded (modernui.js marks them .mui-ld) */
+html.mui img.cardImage {
+    opacity: 0;
+    transition: opacity .5s ease, transform .7s var(--mui-ease);
+}
+
+html.mui img.cardImage.mui-ld {
+    opacity: 1;
+}
+
+/* in rows and grids they also settle from a slight zoom */
+html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card img.cardImage:not(.mui-ld) {
+    transform: scale(1.04);
+}
+
+html.mui .cardOverlayContainer {
+    background: linear-gradient(180deg, rgba(0, 0, 0, .05) 0%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .55) 100%) !important;
+    transition: opacity .28s ease !important;
+}
+
+html.mui .cardOverlayContainer .cardOverlayFab-primary {
+    background: rgba(255, 255, 255, .2) !important;
+    color: #fff !important;
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    backdrop-filter: blur(14px) saturate(170%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 6px 18px rgba(0, 0, 0, .3);
+    transform: scale(.82);
+    transition: transform .4s var(--mui-spring), background-color .2s ease, color .2s ease !important;
+}
+
+html.mui .card:hover .cardOverlayFab-primary {
+    transform: scale(1);
+}
+
+html.mui .cardOverlayContainer .cardOverlayFab-primary:hover {
+    background: #fff !important;
+    color: #000 !important;
+}
+
+html.mui .cardOverlayButton-br .cardOverlayButton-fab {
+    background: rgba(0, 0, 0, .35) !important;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+/* a card's buttons are blurred only while they show (the card under the pointer or focused): a page holds a few hundred
+   of them, and unseen blurs still cost the browser a pass every frame something under them moves (the banner, a
+   crossfade), which kept an idle home page at about 8% of a core */
+html.mui .card:not(:hover):not(:focus-within) .cardOverlayButton-fab {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* resume progress: an inset rounded bar */
+html.mui .card .innerCardFooter .itemProgressBar {
+    height: 4px !important;
+    margin: 0 .55em .55em !important;
+    border-radius: 4px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .25) !important;
+}
+
+html.mui .card .innerCardFooter .itemProgressBarForeground {
+    border-radius: 4px;
+    background: var(--theme-accent-text-color) !important;
+}
+
+html.mui .card .innerCardFooter {
+    background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .45)) !important;
+}
+
+/* unwatched count and watched check: small dark badges with a hairline instead of solid green dots */
+html.mui.theme-dark .card .countIndicator,
+html.mui.theme-dark .card .playedIndicator {
+    background: rgba(12, 12, 14, .66) !important;
+    color: #fff !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 4px 12px rgba(0, 0, 0, .3);
+    font-variant-numeric: tabular-nums;
+}
+
+html.mui.theme-dark .card .playedIndicator {
+    color: var(--theme-accent-text-color) !important;
+}
+
+html.mui .cardText-first {
+    font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card-hoverable .cardBox {
+        transition: transform .45s var(--mui-ease);
+    }
+
+    /* the card lifts and leans toward the pointer (modernui.js sets the angles) */
+    html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card-hoverable:hover .cardBox {
+        transform: perspective(900px) translateY(-6px) rotateX(var(--mui-rx, 0deg)) rotateY(var(--mui-ry, 0deg));
+    }
+
+    html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card-hoverable .cardBox.mui-tilt {
+        transition: transform .14s ease-out;
+    }
+
+    html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card-hoverable:active .cardBox {
+        transform: perspective(900px) translateY(-2px) scale(.97) rotateX(var(--mui-rx, 0deg)) rotateY(var(--mui-ry, 0deg));
+        transition-duration: .12s;
+    }
+
+    html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card-hoverable .cardImageContainer {
+        transition: box-shadow .45s var(--mui-ease);
+    }
+
+    html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card-hoverable:hover .cardImageContainer {
+        box-shadow: 0 18px 34px -14px rgba(0, 0, 0, .85), 0 0 0 1px rgba(255, 255, 255, .1);
+    }
+
+    html.mui .itemsContainer:not(.detailImageContainer):not(.osdPosterContainer) > .card-hoverable:hover img.cardImage {
+        transform: scale(1.06);
+    }
+
+    /* the hover buttons fade in instead of popping in (Emby switches them from display:none) */
+    @starting-style {
+        html.mui .card-hoverable:hover .cardOverlayContainer {
+            opacity: 0;
+        }
+    }
+}
+
+/* rows scroll sideways and clip vertically: give the lift and shadow room without moving anything */
+html.mui .emby-scroller.scrollX.padded-top-focusscale {
+    padding-top: calc(.5em + 8px) !important;
+    margin-top: -8px !important;
+    padding-bottom: calc(.5em + 22px) !important;
+    margin-bottom: -22px !important;
+}
+
+/* row arrows: glass circles */
+html.mui.theme-dark .emby-scrollbuttons-scrollbutton {
+    background: rgba(20, 20, 22, .55) !important;
+    color: #fff !important;
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 8px 24px rgba(0, 0, 0, .35);
+    transition: background-color .2s ease, transform .2s var(--mui-ease) !important;
+}
+
+html.mui.theme-dark .emby-scrollbuttons-scrollbutton:hover {
+    background: rgba(255, 255, 255, .9) !important;
+    color: #000 !important;
+    transform: scale(1.06);
+}
+
+html.mui.theme-dark .emby-scrollbuttons-scrollbutton:active {
+    transform: scale(.94);
+}
+
+/* ---------- buttons, selects, toolbars ---------- */
+
+html.mui .detailButton.raised,
+html.mui .detailButton.fab,
+html.mui .osd-raisedbutton,
+html.mui .alphaPickerButton,
+html.mui .listViewUserDataButtons .button-flat {
+    transition: background-color .2s ease, color .2s ease, transform .25s var(--mui-ease), box-shadow .2s ease !important;
+}
+
+/* clear glass: mostly the blurred page behind, a light veil and a hairline edge */
+html.mui.theme-dark .detailButton.raised {
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, .07) !important;
+    color: #fff !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .11);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+}
+
+html.mui.theme-dark .detailButton.raised:hover {
+    background: rgba(255, 255, 255, .16) !important;
+}
+
+/* Emby draws the round detail buttons (played, favourite, more) as solid grey fab buttons: the same clear glass as
+   the pill next to them */
+html.mui.theme-dark .mainDetailButtons > .detailButton.fab {
+    background: rgba(255, 255, 255, .07) !important;
+    color: #fff !important;
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+}
+
+html.mui.theme-dark .mainDetailButtons > .detailButton.fab:hover {
+    background: rgba(255, 255, 255, .16) !important;
+}
+
+html.mui .detailButton:active,
+html.mui .mui-btn:active {
+    transform: scale(.96);
+}
+
+/* the main play/resume button: solid white, like Apple TV */
+html.mui.theme-dark .btnPlay.detailButton.raised,
+html.mui.theme-dark .btnResume.detailButton.raised {
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+
+html.mui.theme-dark .btnPlay.detailButton.raised:hover,
+html.mui.theme-dark .btnResume.detailButton.raised:hover {
+    background: rgba(255, 255, 255, .86) !important;
+}
+
+/* Emby's detail buttons reset box-shadow with !important. */
+html.mui.theme-dark.mui-videoitem .mainDetailButtons > .detailButton {
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.12),
+        inset 0 8px 14px -12px rgba(255,255,255,.45), 0 3px 9px rgba(0,0,0,.22) !important;
+}
+
+html.mui.theme-dark.mui-videoitem .mainDetailButtons > :is(.btnMainPlay, .btnResume) {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.56),
+        inset 0 -8px 12px -10px rgba(0,0,0,.25), 0 5px 14px rgba(0,0,0,.28) !important;
+}
+
+html.mui.theme-dark .detailTextContainer .emby-select-withcolor,
+html.mui.theme-dark .detailTextContainer select.emby-select {
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, .055) !important;
+    border-color: transparent !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    transition: background-color .2s ease;
+}
+
+html.mui.theme-dark .detailTextContainer .emby-select-withcolor:hover,
+html.mui.theme-dark .detailTextContainer select.emby-select:hover {
+    background-color: rgba(255, 255, 255, .12) !important;
+}
+
+/* library toolbar: play, shuffle, sort, filter */
+html.mui.theme-dark .itemsViewSettingsContainer-button.raised,
+html.mui.theme-dark .itemsViewSettingsContainer-button.fab {
+    background: rgba(255, 255, 255, .08) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+    transition: background-color .2s ease, transform .2s var(--mui-ease) !important;
+}
+
+html.mui.theme-dark .itemsViewSettingsContainer-button.raised:hover,
+html.mui.theme-dark .itemsViewSettingsContainer-button.fab:hover {
+    background: rgba(255, 255, 255, .18) !important;
+}
+
+html.mui .alphaPickerButton {
+    border-radius: 999px !important;
+}
+
+html.mui.theme-dark .alphaPickerButton:hover {
+    background: rgba(255, 255, 255, .14) !important;
+}
+
+/* the letter bar on the right swells under the pointer like a dock, pulling the letters toward the grid */
+@media (hover: hover) and (pointer: fine) {
+    html.mui .alphaPickerRow-vertical {
+        padding-left: 16px;
+        margin-left: -16px;
+    }
+
+    html.mui .alphaPickerButton-vertical {
+        transform-origin: 100% 50%;
+    }
+
+    html.mui.theme-dark .alphaPickerButton-vertical:hover {
+        background: transparent !important;
+        color: #fff !important;
+    }
+
+    html.mui .alphaPickerButton-vertical:hover {
+        transform: translateX(-10px) scale(1.45);
+    }
+
+    html.mui .alphaPickerButton-vertical:hover + .alphaPickerButton-vertical,
+    html.mui .alphaPickerButton-vertical:has(+ .alphaPickerButton-vertical:hover) {
+        transform: translateX(-5px) scale(1.2);
+    }
+
+    html.mui .alphaPickerButton-vertical:hover + .alphaPickerButton-vertical + .alphaPickerButton-vertical,
+    html.mui .alphaPickerButton-vertical:has(+ .alphaPickerButton-vertical + .alphaPickerButton-vertical:hover) {
+        transform: translateX(-2px) scale(1.07);
+    }
+}
+
+/* ---------- menus and dialogs: glass, with a softer open and close ---------- */
+
+html.mui.theme-dark .actionSheet {
+    background: rgba(30, 30, 34, .76) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09), 0 28px 70px -16px rgba(0, 0, 0, .7) !important;
+}
+
+/* the hover highlight fades instead of snapping (Emby draws it as ::before only while hovered) */
+html.mui .actionSheet .listItem-hoverable .listItem-content::before {
+    content: " ";
+    position: absolute;
+    inset: 0 -.6em;
+    z-index: -1;
+    border-radius: .6em;
+    background: hsla(var(--theme-text-color-hue), var(--theme-text-color-saturation), var(--theme-text-color-lightness), .12) !important;
+    opacity: 0;
+    transition: opacity .16s ease;
+}
+
+html.mui .actionSheet .listItem-hoverable:hover .listItem-content::before {
+    opacity: 1;
+}
+
+/* anchored menus grow out of the button that opened them; centered dialogs rise in. Phones keep Emby's
+   bottom sheets (below 37em x 36em). */
+@media (min-width: 37em) and (min-height: 36em) {
+    html.mui .dialog[class*="dialog-transformorigin-"] {
+        animation: mui-pop-in .26s var(--mui-ease-out) both !important;
+    }
+
+    html.mui .dialog-close[class*="dialog-transformorigin-"] {
+        animation: mui-pop-out .15s ease-in both !important;
+    }
+
+    html.mui .dialog-animated:not([class*="dialog-transformorigin-"]):not(.dialog-fullscreen) {
+        animation: mui-dialog-in .32s var(--mui-ease-out) both !important;
+    }
+
+    html.mui .dialog-close:not([class*="dialog-transformorigin-"]):not(.dialog-fullscreen) {
+        animation: mui-dialog-out .18s ease-in both !important;
+    }
+}
+
+@keyframes mui-pop-in {
+    from { opacity: 0; transform: scale(.9); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes mui-pop-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: scale(.96); }
+}
+
+@keyframes mui-dialog-in {
+    from { opacity: 0; transform: translateY(18px) scale(.97); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes mui-dialog-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: scale(.97); }
+}
+
+/* behind a modal dialog the page softly blurs as it dims */
+html.mui .dialogBackdrop {
+    transition: background-color .25s ease, -webkit-backdrop-filter .25s ease, backdrop-filter .25s ease;
+}
+
+html.mui .dialogBackdropOpened:not(.dialogBackdrop-auto) {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+

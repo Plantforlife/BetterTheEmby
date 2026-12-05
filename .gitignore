@@ -11,3 +11,6 @@ ref/*.dll
 *.user
 .DS_Store
 Thumbs.db
+
+# build tools (npm install)
+node_modules/

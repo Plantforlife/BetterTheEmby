@@ -1,0 +1,12 @@
+{
+  "name": "bettertheemby-tools",
+  "private": true,
+  "description": "Build and check tools for BetterTheEmby: esbuild minifies the web client's files during the .NET build (optional; without node_modules the files go in unminified), playwright-core drives the smoke test.",
+  "scripts": {
+    "smoke": "node tools/smoke.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "playwright-core": "1.49.1"
+  }
+}

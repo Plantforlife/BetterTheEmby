@@ -1,0 +1,291 @@
+/* ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
+   On the desktop the bar (.mui-bar, set by modernui.js) is a grid: the track on the left, the transport in the
+   middle with the position slider under it between the elapsed time and the duration, and shuffle, repeat, volume
+   and the queue on the right. The footer itself paints nothing; the bar is the surface. */
+html.mui .appfooter:has(.nowPlayingBar.mui-bar:not(.hide):not(.nowPlayingBar-hidden)) {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Emby names the footer for view transitions (it stays put while pages slide). A named element is a backdrop root:
+   the bar's blur inside it saw only the empty footer, not the page. The bar carries the name instead; an element's
+   own backdrop filter still sees past it. */
+html.mui .appfooter:has(.nowPlayingBar.mui-bar) {
+    view-transition-name: none !important;
+}
+
+html.mui .appfooter .nowPlayingBar.mui-bar {
+    view-transition-name: footer-transition;
+}
+
+html.mui .nowPlayingBar.mui-bar .nowPlayingBarPositionContainer .emby-slider-background-lower {
+    background: var(--albumtint-playing, rgba(255, 255, 255, .88)) !important;
+}
+
+@media (min-width: 40.01em) {
+    /* Only while the bar is there, fading out included. The bar stays in the footer after it is hidden (on the
+       player, in a video, after playback stops): with the gap below it kept, the footer painted Emby's footer
+       colour (--footer-background) as a strip along the window's bottom edge. */
+    html.mui .appfooter:has(.nowPlayingBar.mui-bar:not(.hide)) {
+        box-sizing: border-box;
+        padding: 0 16px 16px;
+        pointer-events: none;
+        background: transparent !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    html.mui .nowPlayingBar.mui-bar {
+        pointer-events: auto;
+        border-radius: 16px;
+        background: rgba(28, 28, 31, .76) !important;
+        -webkit-backdrop-filter: blur(24px) saturate(120%) !important;
+        backdrop-filter: blur(24px) saturate(120%) !important;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 16px 40px rgba(0, 0, 0, .36) !important;
+    }
+
+    html.mui .mui-bar .nowPlayingBarTop {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) 40px clamp(240px, 30vw, 440px) 40px minmax(0, 1fr);
+        grid-template-rows: 40px 20px;
+        column-gap: 8px;
+        align-items: center;
+        height: auto;
+        box-sizing: border-box;
+        padding: 8px 16px;
+    }
+
+    html.mui .mui-bar .nowPlayingBarInfoContainer {
+        grid-column: 1;
+        grid-row: 1 / 3;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        width: auto !important;
+        max-width: none !important;
+        height: auto;
+        margin: 0;
+        padding: 0 16px 0 0;
+    }
+
+    html.mui .mui-bar .nowPlayingBarImage {
+        flex: 0 0 48px;
+        width: 48px;
+        height: 48px;
+        margin: 0;
+        border-radius: 8px;
+        background-size: cover;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+    }
+
+    html.mui .mui-bar .nowPlayingBarText {
+        flex: 1 1 auto;
+        min-width: 0;
+        width: auto;
+        max-width: none;
+        margin: 0;
+    }
+
+    html.mui .mui-bar .nowplayingbar-textitems {
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 20px;
+    }
+
+    html.mui .mui-bar .nowplayingbar-textitems.secondaryText {
+        font-size: 13px;
+        font-weight: 400;
+        color: rgba(255, 255, 255, .58);
+    }
+
+    html.mui .mui-bar .nowPlayingBarCenter {
+        position: static !important;
+        grid-column: 2 / 5;
+        grid-row: 1;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: auto !important;
+        margin: 0 !important;
+        transform: none !important;
+    }
+
+    /* the right group's own play and stop buttons are Emby's stand-ins for a hidden transport */
+    html.mui .mui-bar .nowPlayingBarRight :is(.playPauseButton-right, .stopButton-right) { display: none !important; }
+
+    html.mui .mui-bar :is(.nowPlayingBarCenter, .nowPlayingBarRight) :is(.mediaButton, .muteButton):not(.hide) {
+        display: inline-grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        margin: 0;
+        padding: 0;
+        border-radius: 50%;
+        font-size: 22px;
+        color: rgba(255, 255, 255, .72);
+        transition: color .15s ease, background-color .15s ease, transform .12s var(--mui-ease);
+    }
+
+    html.mui .mui-bar :is(.nowPlayingBarCenter, .nowPlayingBarRight) :is(.mediaButton, .muteButton):hover {
+        color: #fff;
+        background: rgba(255, 255, 255, .08);
+    }
+
+    html.mui .mui-bar :is(.nowPlayingBarCenter, .nowPlayingBarRight) :is(.mediaButton, .muteButton):active {
+        transform: scale(.92);
+    }
+
+    html.mui .mui-bar .toggleButtonIcon {
+        width: auto;
+        height: auto;
+        font-size: 20px;
+    }
+
+    html.mui .mui-bar .toggleButton-active,
+    html.mui .mui-bar .toggleButton-active:hover {
+        color: var(--albumtint-playing, #fff);
+    }
+
+    html.mui .mui-bar .nowPlayingBarCenter .playPauseButton.mediaButton:not(.hide) {
+        width: 40px;
+        height: 40px;
+        margin: 0 8px;
+        color: #111;
+        background: rgba(255, 255, 255, .92);
+        font-size: 24px;
+    }
+
+    html.mui .mui-bar .nowPlayingBarCenter .playPauseButton.mediaButton:not(.hide):hover {
+        color: #111;
+        background: #fff;
+    }
+
+    /* stop sits at the end of the transport, after next */
+    html.mui .mui-bar .nowPlayingBarCenter .stopButton { order: 1; }
+
+    html.mui .mui-bar :is(.nowPlayingBarCurrentTime, .mui-bar-duration) {
+        display: block !important;
+        position: static !important;
+        grid-row: 2;
+        margin: 0;
+        padding: 0;
+        font-size: 11px;
+        line-height: 20px;
+        font-variant-numeric: tabular-nums;
+        color: rgba(255, 255, 255, .5);
+    }
+
+    html.mui .mui-bar .nowPlayingBarCurrentTime { grid-column: 2; text-align: end; }
+    html.mui .mui-bar .mui-bar-duration { grid-column: 4; text-align: start; }
+
+    html.mui .mui-bar .nowPlayingBarPositionContainer {
+        position: relative !important;
+        inset: auto !important;
+        grid-column: 3;
+        grid-row: 2;
+        align-self: center;
+        width: auto !important;
+        height: 4px !important;
+        margin: 0 !important;
+    }
+
+    html.mui .mui-bar :is(.nowPlayingBarPositionContainer, .nowPlayingBarVolumeSliderContainer) .emby-slider-background {
+        top: 0;
+        height: 4px;
+        border-radius: 2px;
+        background: transparent;
+        overflow: hidden;
+    }
+
+    html.mui .mui-bar :is(.nowPlayingBarPositionContainer, .nowPlayingBarVolumeSliderContainer) .emby-slider-background-inner {
+        height: 100%;
+        background: rgba(255, 255, 255, .16) !important;
+    }
+
+    html.mui .mui-bar .nowPlayingBarVolumeSliderContainer .emby-slider-background { top: calc(50% - 2px); }
+
+    html.mui .mui-bar :is(.nowPlayingBarPositionContainer, .nowPlayingBarVolumeSliderContainer) .emby-slider-background-upper {
+        background: rgba(255, 255, 255, .12);
+    }
+
+    html.mui .mui-bar .nowPlayingBarVolumeSliderContainer .emby-slider-background-lower {
+        background: rgba(255, 255, 255, .72);
+    }
+
+    /* the thumbs only show while the pointer is on their track */
+    html.mui .mui-bar .emby-slider-thumb {
+        opacity: 0;
+        transform: scale(.6);
+        transition: opacity .15s ease, transform .15s var(--mui-ease);
+    }
+
+    html.mui .mui-bar :is(.nowPlayingBarPositionContainer, .nowPlayingBarVolumeSliderContainer):hover .emby-slider-thumb {
+        opacity: 1;
+        transform: scale(.7);
+    }
+
+    html.mui .mui-bar .nowPlayingBarRight {
+        position: static;
+        grid-column: 5;
+        grid-row: 1 / 3;
+        justify-self: end;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0;
+    }
+
+    html.mui .mui-bar .nowPlayingBarVolumeSliderContainer {
+        width: 96px;
+        height: 20px;
+        margin: 0 8px 0 0;
+    }
+
+    html.mui .mui-bar .nowPlayingBarCenter .stopButton { font-size: 20px; }
+}
+
+@media (min-width: 40.01em) and (max-width: 62em) {
+    html.mui .mui-bar .nowPlayingBarVolumeSliderContainer { display: none !important; }
+    html.mui .mui-bar .nowPlayingBarTop { grid-template-columns: minmax(0, 1fr) 40px clamp(180px, 26vw, 320px) 40px minmax(0, 1fr); }
+}
+
+/* A short window (a phone held sideways, which gets the desktop layout): the banner's logo, facts, overview and
+   buttons kept their full size and grew up over the header and its tabs. Phones turn between about 320 and 430px
+   tall as Safari's bars come and go, all below this. */
+@media (min-width: 40.01em) and (max-height: 32em) {
+    .mui-sl-info { bottom: 10%; }
+    .mui-sl-logo { max-height: 4.5em; margin-bottom: .6em; }
+    .mui-sl-title { font-size: 2em; }
+    .mui-sl-meta { margin-bottom: .5em; }
+    .mui-sl-overview { -webkit-line-clamp: 1; margin-bottom: .9em; }
+}
+
+/* Desktop: the docked player bar floats above the window's bottom edge; the page scrolling on under it fades and
+   blurs away into that edge instead of showing as a cut-off strip in the gap below the bar. */
+@media (min-width: 40.01em) {
+    html.mui .appfooter:has(.nowPlayingBar.mui-bar:not(.hide))::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: -24px 0 0 0;
+        pointer-events: none;
+        background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, .22));
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
+        -webkit-mask-image: linear-gradient(to bottom, transparent, #000 60%);
+        mask-image: linear-gradient(to bottom, transparent, #000 60%);
+        transition: opacity 260ms ease;
+    }
+
+    /* it fades out with the bar (Album Tint's 260ms) as the player opens, rather than lingering over its bottom */
+    html.mui .appfooter:has(.nowPlayingBar.mui-bar.nowPlayingBar-hidden)::before {
+        opacity: 0;
+    }
+}

@@ -1,0 +1,169 @@
+/* ---------- video player ---------- */
+
+html.mui .videoOsdBottom-video {
+    background: linear-gradient(0deg, rgba(0, 0, 0, .86) 0%, rgba(0, 0, 0, .62) 34%, rgba(0, 0, 0, .26) 68%, rgba(0, 0, 0, 0) 100%) !important;
+    padding-top: 7em !important;
+    transition: opacity .35s ease, transform .5s var(--mui-ease) !important;
+}
+
+html.mui .videoOsdBottom-video.videoOsdBottom-hidden {
+    transform: translateY(18px);
+}
+
+/* On touch screens Emby pins the play and skip buttons to the middle of the screen (position: fixed inside this bar,
+   under the same media query): any transform here would make the bar their containing block, and they jumped down by
+   half the bar's height whenever the controls hid or came back. The bar only fades there. */
+@media not all and (pointer: fine) {
+    html.mui .videoOsdBottom-video:has(.videoOsd-centerButtons-autolayout).videoOsdBottom-hidden {
+        transform: none;
+    }
+}
+
+/* (the music player is Album Tint's: html.albumtint-osd) */
+html.mui:not(.albumtint-osd) .skinHeader.videoOsdHeader {
+    background: linear-gradient(180deg, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, 0) 100%) !important;
+    transition: opacity .35s ease, transform .5s var(--mui-ease) !important;
+}
+
+html.mui:not(.albumtint-osd) .skinHeader.videoOsdHeader.videoOsdHeader-hidden {
+    transform: translateY(-14px);
+}
+
+html.mui .videoOsdBottom-video .videoOsdParentTitle-large {
+    font-size: 2.2em;
+    font-weight: 800;
+    letter-spacing: -.015em;
+    text-shadow: 0 2px 18px rgba(0, 0, 0, .5);
+}
+
+html.mui .videoOsdPositionSliderContainer .emby-slider-background {
+    height: 5px !important;
+    border-radius: 5px !important;
+    background: rgba(255, 255, 255, .22) !important;
+    transition: transform .2s var(--mui-ease);
+}
+
+html.mui .videoOsdPositionSliderContainer:hover .emby-slider-background {
+    transform: scaleY(1.6);
+}
+
+html.mui .videoOsdPositionSliderContainer .emby-slider-background-lower {
+    border-radius: 5px !important;
+    background: #fff !important;
+    box-shadow: 0 0 12px rgba(255, 255, 255, .35);
+}
+
+html.mui .videoOsdPositionSliderContainer .emby-slider-background-upper {
+    border-radius: 5px !important;
+    background: rgba(255, 255, 255, .28) !important;
+}
+
+html.mui .videoOsdBottom-video .osdIconButton {
+    transition: background-color .2s ease, transform .2s var(--mui-ease) !important;
+}
+
+html.mui .videoOsdBottom-video .osdIconButton:hover {
+    background: rgba(255, 255, 255, .14) !important;
+}
+
+html.mui .videoOsdBottom-video .osdIconButton:active {
+    transform: scale(.9);
+}
+
+html.mui .videoOsdBottom-video .videoOsd-maintransportbuttons .osdIconButton .md-icon {
+    font-size: 1.15em;
+}
+
+html.mui .videoOsdBottom-video .videoosd-tab-button {
+    border-radius: 999px !important;
+    padding: .45em 1.05em !important;
+    transition: background-color .2s ease, color .2s ease !important;
+}
+
+html.mui .videoOsdBottom-video .videoosd-tab-button:hover {
+    background: rgba(255, 255, 255, .12) !important;
+}
+
+html.mui .videoOsdBottom-video .videoosd-tab-button.emby-tab-button-active {
+    background: rgba(255, 255, 255, .2) !important;
+    color: #fff !important;
+}
+
+html.mui .osd-raisedbutton,
+html.mui .btnSkipIntro {
+    border-radius: 999px !important;
+    background: rgba(20, 20, 22, .55) !important;
+    color: #fff !important;
+    -webkit-backdrop-filter: blur(18px) saturate(170%) !important;
+    backdrop-filter: blur(18px) saturate(170%) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 10px 30px rgba(0, 0, 0, .35) !important;
+}
+
+html.mui .osd-raisedbutton:hover,
+html.mui .btnSkipIntro:hover {
+    background: #fff !important;
+    color: #000 !important;
+}
+
+/* Skip Intro slides up into view when Emby shows it */
+html.mui .btnSkipIntro {
+    transition: opacity .35s ease, transform .45s var(--mui-ease), background-color .2s ease, color .2s ease, box-shadow .2s ease !important;
+}
+
+@starting-style {
+    html.mui .btnSkipIntro {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+/* play / pause / seek feedback in the middle of the picture */
+.mui-osd-flash {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 5;
+    width: 96px;
+    height: 96px;
+    margin: -48px 0 0 -48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .42);
+    color: #fff;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    pointer-events: none;
+    animation: mui-flash .65s var(--mui-ease) forwards;
+}
+
+.mui-osd-flash .md-icon {
+    font-size: 52px;
+}
+
+@keyframes mui-flash {
+    0% { opacity: 0; transform: scale(.72); }
+    22% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.28); }
+}
+
+/* ---------- motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    html.mui *,
+    html.mui *::before,
+    html.mui *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+    }
+}
+
+/* ---------- drawer: the metadata manager link is not wanted under My Media ---------- */
+
+html.mui .mainDrawer .navMenuOption:has([title="元数据管理器"]),
+html.mui .mainDrawer .navMenuOption:has([title="Metadata Manager"]) {
+    display: none !important;
+}
+

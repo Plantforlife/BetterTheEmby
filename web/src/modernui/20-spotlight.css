@@ -1,0 +1,403 @@
+/* ---------- spotlight banner (home and library suggestions) ---------- */
+
+html.mui .mui-spotlight {
+    position: relative;
+    height: clamp(380px, 64vh, 780px);
+    margin-top: calc(-1 * var(--mui-pull, 0px));
+    margin-bottom: .6em;
+    overflow: hidden;
+    isolation: isolate;
+    contain: layout paint style;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: pan-y;
+}
+
+.mui-sl-slide,
+.mui-sl-shade {
+    position: absolute;
+    inset: 0;
+}
+
+.mui-sl-slide {
+    opacity: 0;
+    transition: opacity 1.1s ease;
+    cursor: pointer;
+}
+
+.mui-sl-slide.is-active {
+    opacity: 1;
+    z-index: 1;
+}
+
+.mui-sl-slide img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 28%;
+    transform-origin: 62% 38%;
+}
+
+.mui-sl-slide.is-active img {
+    animation: mui-kenburns 16s var(--mui-ease-out) both;
+}
+
+/* a soft glow of the art's own color under the text */
+.mui-sl-slide::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(70% 90% at 18% 100%, var(--mui-tint, transparent) 0%, transparent 70%);
+    opacity: .55;
+}
+
+@keyframes mui-kenburns {
+    from { transform: scale(1.12); }
+    to { transform: scale(1); }
+}
+
+.mui-sl-shade {
+    z-index: 2;
+    pointer-events: none;
+    background:
+        linear-gradient(90deg, hsla(var(--mui-bg), .92) 0%, hsla(var(--mui-bg), .62) 26%, hsla(var(--mui-bg), .12) 56%, hsla(var(--mui-bg), 0) 72%),
+        linear-gradient(0deg, hsl(var(--mui-bg)) 0%, hsla(var(--mui-bg), .7) 14%, hsla(var(--mui-bg), 0) 46%),
+        linear-gradient(180deg, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, 0) 28%);
+}
+
+/* over a library's art the banner fades out at the bottom instead of into the flat page color */
+html.mui.mui-pagebg .mui-sl-slide,
+html.mui.mui-pagebg .mui-sl-shade {
+    -webkit-mask-image: linear-gradient(180deg, #000 52%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 52%, transparent 100%);
+}
+
+html.mui.mui-pagebg .mui-sl-shade {
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, .7) 0%, rgba(0, 0, 0, .45) 26%, rgba(0, 0, 0, .1) 56%, rgba(0, 0, 0, 0) 72%),
+        linear-gradient(180deg, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, 0) 28%);
+}
+
+.mui-sl-info {
+    position: absolute;
+    z-index: 3;
+    left: var(--mui-padx, 3.3%);
+    bottom: 15%;
+    width: min(44em, 50%);
+    visibility: hidden;
+    transition: visibility 0s .5s;
+}
+
+.mui-sl-info.is-active {
+    visibility: visible;
+    transition: visibility 0s;
+}
+
+/* the logo, the facts, the overview and the buttons come in one after another */
+.mui-sl-info > * {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity .3s ease, transform .45s var(--mui-ease);
+}
+
+.mui-sl-info.is-active > * {
+    opacity: 1;
+    transform: none;
+    transition: opacity .6s ease, transform .85s var(--mui-ease);
+}
+
+.mui-sl-info.is-active > :nth-child(1) { transition-delay: .18s; }
+.mui-sl-info.is-active > :nth-child(2) { transition-delay: .26s; }
+.mui-sl-info.is-active > :nth-child(3) { transition-delay: .34s; }
+.mui-sl-info.is-active > :nth-child(4) { transition-delay: .42s; }
+
+.mui-sl-logo {
+    display: block;
+    max-width: min(26em, 100%);
+    max-height: 8.5em;
+    width: auto;
+    height: auto;
+    margin-bottom: 1.1em;
+    object-fit: contain;
+    object-position: left bottom;
+    filter: drop-shadow(0 4px 20px rgba(0, 0, 0, .55));
+}
+
+.mui-sl-logo-slot > [hidden] { display: none; }
+
+.mui-sl-title {
+    margin: 0 0 .32em;
+    font-size: 3.1em;
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -.02em;
+    text-shadow: 0 4px 30px rgba(0, 0, 0, .5);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.mui-sl-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .2em .7em;
+    margin-bottom: .85em;
+    color: rgba(255, 255, 255, .85);
+    font-size: .98em;
+    font-weight: 500;
+}
+
+.mui-sl-meta .mui-star {
+    color: #ffc93c;
+    font-size: 1.15em;
+    vertical-align: -.18em;
+    margin-right: .1em;
+}
+
+.mui-sl-badge {
+    padding: .05em .45em;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4);
+    font-size: .82em;
+    font-weight: 600;
+}
+
+.mui-sl-overview {
+    margin: 0 0 1.5em;
+    color: rgba(255, 255, 255, .76);
+    line-height: 1.65;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, .55);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.mui-sl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .7em;
+}
+
+.mui-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4em;
+    height: 3em;
+    padding: 0 1.55em 0 1.25em;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform .2s var(--mui-ease), background-color .2s ease, box-shadow .25s ease;
+}
+
+.mui-btn .md-icon {
+    font-size: 1.55em;
+}
+
+.mui-btn-primary {
+    background: #fff;
+    color: #000;
+}
+
+.mui-btn-primary:hover {
+    background: rgba(255, 255, 255, .86);
+    box-shadow: 0 10px 30px rgba(255, 255, 255, .16);
+}
+
+.mui-btn-glass {
+    background: rgba(255, 255, 255, .1);
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+}
+
+.mui-btn-glass:hover {
+    background: rgba(255, 255, 255, .2);
+}
+
+.mui-btn-round {
+    width: 3em;
+    padding: 0;
+}
+
+.mui-btn:focus-visible,
+.mui-sl-dot:focus-visible,
+.mui-sl-arrow:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+.mui-sl-progress {
+    display: inline-block;
+    width: 3.4em;
+    height: 4px;
+    margin-left: .3em;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, .2);
+    overflow: hidden;
+}
+
+.mui-sl-progress > i {
+    display: block;
+    height: 100%;
+    background: currentColor;
+}
+
+.mui-sl-dots {
+    position: absolute;
+    z-index: 4;
+    right: var(--mui-padx, 3.3%);
+    bottom: 15%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mui-sl-dot {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .32);
+    overflow: hidden;
+    cursor: pointer;
+    transition: width .45s var(--mui-ease), background-color .3s ease;
+}
+
+.mui-sl-dot:hover {
+    background: rgba(255, 255, 255, .6);
+}
+
+.mui-sl-dot.is-active {
+    width: 34px;
+    background: rgba(255, 255, 255, .26);
+}
+
+.mui-sl-dot.is-active::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: #fff;
+    transform-origin: left center;
+    animation: mui-dotfill var(--mui-sl-ms, 8000ms) linear both;
+}
+
+.mui-spotlight.is-paused .mui-sl-dot.is-active::after,
+.mui-spotlight.is-paused .mui-sl-slide.is-active img {
+    animation-play-state: paused;
+}
+
+@keyframes mui-dotfill {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+.mui-sl-arrow {
+    position: absolute;
+    z-index: 4;
+    top: 50%;
+    width: 46px;
+    height: 46px;
+    margin-top: -23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .3);
+    color: #fff;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+    opacity: 0;
+    cursor: pointer;
+    transition: opacity .3s ease, background-color .2s ease, transform .2s var(--mui-ease);
+}
+
+.mui-sl-arrow .md-icon {
+    font-size: 30px;
+}
+
+.mui-sl-prev {
+    left: 14px;
+}
+
+.mui-sl-next {
+    right: 14px;
+}
+
+.mui-spotlight:hover .mui-sl-arrow {
+    opacity: 1;
+}
+
+.mui-sl-arrow:hover {
+    background: rgba(255, 255, 255, .24);
+    transform: scale(1.06);
+}
+
+.mui-sl-arrow:active {
+    transform: scale(.94);
+}
+
+@media all and (max-width: 50em) {
+    html.mui .mui-spotlight {
+        height: clamp(420px, 72vh, 640px);
+    }
+
+    .mui-sl-info {
+        width: auto;
+        right: var(--mui-padx, 4%);
+        bottom: 13%;
+    }
+
+    .mui-sl-title {
+        font-size: 2.2em;
+    }
+
+    .mui-sl-overview {
+        -webkit-line-clamp: 2;
+    }
+
+    .mui-sl-dots {
+        left: 0;
+        right: 0;
+        bottom: 5%;
+        justify-content: center;
+    }
+
+    .mui-sl-shade {
+        background:
+            linear-gradient(0deg, hsl(var(--mui-bg)) 0%, hsla(var(--mui-bg), .82) 30%, hsla(var(--mui-bg), 0) 70%),
+            linear-gradient(180deg, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, 0) 28%);
+    }
+
+    html.mui.mui-pagebg .mui-sl-shade {
+        background:
+            linear-gradient(0deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .3) 30%, rgba(0, 0, 0, 0) 62%),
+            linear-gradient(180deg, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, 0) 28%);
+    }
+
+    .mui-sl-arrow {
+        display: none;
+    }
+}
+
+/* the transparent header floats over the banner; over the bright art it needs a little shadow */
+html.mui.mui-onspotlight .skinHeader:not(.headroom-scrolling) .headerButton,
+html.mui.mui-onspotlight .skinHeader:not(.headroom-scrolling) .pageTitle {
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .5);
+}
+

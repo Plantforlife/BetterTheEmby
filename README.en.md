@@ -15,7 +15,7 @@ A server plugin that gives the Emby 4.9 web client a modern look and the things 
 
 Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles and scripts to Emby's own web client, so nothing in Emby's installation is edited by hand and no separate front end is deployed. Every part can be turned off in the plugin's settings page.
 
-> Requires **Emby Server 4.9.5.0**. The plugin follows that version's web client; pin your image to `emby/embyserver:4.9.5.0`.
+> For **Emby Server 4.9.5.0 and 4.10.2.0** (the 4.11.0.21 beta was tried and works too). The plugin follows the web client's structure, so pin your image to a version it was tried on; on another one it still runs, with a warning in the log and on its settings page.
 
 ## Status in 1.0.4.2
 
@@ -78,7 +78,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 - **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water under a light film grain whose strength is a setting; when the song changes, the new cover's colours spread from the cover over the screen (WebGL, drawn only while the player shows; still with "Reduce motion").
 - **Fades and smart transitions** (desktop browsers): a song fades in when started by hand or resumed and out when paused, stopped or changed, and a seek dips for a moment. Songs that follow each other don't stop in between: a second player goes on with the end of the old song while Emby loads the next. Changing songs by hand crosses too (at most 2 seconds). *Auto* joins the next track of the same album seamlessly (timed by how long Emby takes to start a song, measured on every change), crosses into other songs (6 seconds by default) and hands an end that fades out or falls silent over early; *Crossfade*, *Gapless* and *Off* can be picked on the settings page.
 - Phones and desktops use the same cover sample; album gradients keep inherited artist artwork out.
-- Apple-Music-style covers and lyrics: the current line glows, the others blur with distance, the list glides; bilingual LRC lines are kept together. Point at a line to see its time and click to jump there. Emby's own lyrics need Emby Premiere; without it, the plugin reads the `.lrc` file beside the song or the lyrics tag in the song (FLAC, MP3) and shows those the same way. When Emby has lyrics, Emby's are used. It can be turned off in the settings.
+- Apple-Music-style covers and lyrics: the current line glows, the others blur with distance, the list glides; bilingual LRC lines are kept together. Point at a line to see its time and click to jump there. Emby's own lyrics need Emby Premiere; without it, the plugin reads the `.lrc` file beside the song or the lyrics tag in the song (FLAC, MP3, M4A, Ogg), or with none of those can download them from NetEase Cloud Music (the title and artists are sent there), and shows them the same way. When Emby has lyrics, Emby's are used. It can be turned off in the settings.
 - Desktop lyrics and queue panels continue from their current position when switched mid-animation. Opening or closing one glides the cover, timeline and buttons to their new place with it.
 - The desktop now-playing bar is a docked frosted-glass player (track, transport with a slim progress bar between elapsed time and duration in the album's colour, shuffle, repeat, volume and queue).
 - The cover flies between the now-playing bar or album page and the player.
@@ -200,16 +200,22 @@ All settings and their defaults: [docs/TECHNICAL.md](docs/TECHNICAL.md#settings)
 
 ## Build
 
-Requires the .NET SDK (6.0 or later).
+Requires the .NET SDK (10.0; the plugin itself is netstandard2.0), and optionally Node.js to minify the web files.
 
 ```bash
 # copy MediaBrowser.Common.dll, MediaBrowser.Controller.dll and MediaBrowser.Model.dll
 # from your Emby server (the container's /system folder) into ./ref/
-dotnet build -c Release
+npm ci                      # optional: with esbuild the build minifies the web files; without it they go in as they are
+dotnet build -c Release     # a working build: the fourth version number is 1000 + the commit count
+dotnet build -c Release -p:BteRelease=true   # a release: the version written in the csproj
+dotnet test tests/BetterTheEmby.Tests        # unit tests
 # -> bin/Release/netstandard2.0/BetterTheEmby.dll
 ```
 
-The Emby assemblies in `ref/` belong to Emby; they are only for compiling and are not part of this repository.
+- The Emby assemblies in `ref/` belong to Emby; they are only for compiling and are not part of this repository.
+- `web/src/modernui/` holds Modern UI's script and styles split by feature; the build joins them in file-name order into `modernui.js` and `modernui.css` (they are pieces of one script and don't run on their own).
+- GitHub Actions builds and tests every push; a tag such as `v1.2.3` builds the release and opens a draft GitHub release with the DLL.
+- Smoke test: `EMBY_URL=… EMBY_USER_ID=… EMBY_TOKEN=… npm run smoke` opens the server in the local Edge (or `BROWSER_CHANNEL=chrome`) and checks the plugin's scripts, the pages, its endpoints and how busy an idle home page is.
 
 ## Turn off and uninstall
 
@@ -225,14 +231,19 @@ Plugin.cs              entry point and settings
 WebInjector.cs         adds the web files on start and on saving settings, removes them on uninstall
 NetEase.cs             NetEase Cloud Music metadata and image provider
 AppleMusic.cs          Apple Music album provider (iTunes Search API)
-web/modernui.js        Modern UI: banners, art, motion, library tabs, search, A–Z index, phone layout
-web/modernui.css       Modern UI styles
+Lyrics.cs              the plugin's own lyrics (.lrc, lyrics tags, NetEase)
+LyricsReader.cs        reads .lrc files and FLAC/MP3/M4A/Ogg lyrics tags, parses LRC
+SettingsService.cs     settings given only after signing in (folder tabs)
+web/src/modernui/      Modern UI: banners, art, motion, library tabs, search, A–Z index, phone layout (script and styles, joined by the build)
 web/albumtint.js       album colours, covers, lyrics, player transitions, flowing background, music fades
 web/serviceworker.js   web client cache
 web/pinyin.js          pinyin of CJK characters (loaded when needed)
 web/config.html|.js    the settings page
 docs/TECHNICAL.md      how it all works
 docs/images/           the screenshots in this file
+tests/                 unit tests (xunit)
+tools/smoke.mjs        smoke test
+.github/workflows/     build, tests and draft releases
 ```
 
 ## Known limitations
@@ -240,7 +251,7 @@ docs/images/           the screenshots in this file
 - The phone layout, the music library's artist pages and the Series tab are still in development (see [Status](#status-in-1042)); the rest of the desktop layout is finished.
 - Music fades and transitions are for desktop browsers: Safari on iOS and Android's browsers may stop Web Audio in the background. Transcoded and HLS streams get fades but no transitions.
 - In Safari on the iPhone a back swipe leaves the page frozen for a few seconds; Emby's web client does it without the plugin too.
-- Made for the web client of Emby 4.9.5.0; other versions may rename the classes it relies on.
+- Tried on the web client of Emby 4.9.5.0 and 4.10.2.0 (and the 4.11 beta); other versions may rename the classes it relies on.
 - Works in Emby's bundled web client (browsers, and apps that open the server's web page), not in Emby's native apps.
 - The blurred lyrics, page art and the flowing background use the GPU; very old graphics may stutter.
 - Some details use current CSS (`@starting-style`, `:has()`); older browsers show them without motion.

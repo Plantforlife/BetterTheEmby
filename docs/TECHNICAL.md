@@ -21,6 +21,7 @@ Dashboard → Plugins → BetterTheEmby → Settings. The server writes the web-
 | `EnableModernUI` | on | The whole of `modernui.js` / `modernui.css` (the features below except Album Tint and the cache need it). |
 | `EnableAlbumTint` | on | Album colours, covers and lyrics in the music player. |
 | `EnablePluginLyrics` | on | Lyrics read by the plugin (`GET /BetterTheEmby/Lyrics/{Id}`: the song's external `.lrc`, else its LYRICS/USLT tag) for a player whose lyrics list Emby leaves empty or fills only with its request for Emby Premiere. Emby's own lyrics come first. Needs `EnableAlbumTint`. |
+| `EnableOnlineLyrics` | on | For a song with no lyrics in its files: NetEase Cloud Music by title, artists and length (`NetEaseClient.FindSong`: the same title, an artist in common, within 3 s), the translation merged after its line, kept in `<cache>/bettertheemby-lyrics/<id>.lrc` (a miss is asked again after 7 days). Needs `EnablePluginLyrics`. |
 | `GrainStrength` | 20 | Film grain over the music player's background, 0 to 100 (opacity .03 + .17 × strength; 0 keeps a still .03 layer against colour bands). |
 | `EnableAudioFades` | on | Music in desktop browsers: fades on start, pause, stop, seek and change by hand, and transitions between songs (see Album Tint). |
 | `CrossfadeSeconds` | 6 | Length of a crossfade between songs in seconds, 0 to 12; under 1.5 s a crossfade becomes a seam. |
@@ -28,8 +29,8 @@ Dashboard → Plugins → BetterTheEmby → Settings. The server writes the web-
 | `EnablePhoneLayout` | off | On: the phone layout (see Phone layout). Off: a phone keeps Emby's own pages, with only the external player, Open in, title and pinyin search and the pinyin index. |
 | `EnableWebCache` | on | The service worker cache; off writes a service worker that clears the cache. |
 | `SimplifyLibraryTabs` | on | Libraries show only the tabs in use (see [Library tabs](#library-tabs-modernuijs-patchlibrarytabs)). |
-| `EnableSeriesTab` | on | The **Series** tab in video libraries. |
-| `EnableArtistFeed` | on | The **Artists** tab in music libraries. |
+| `EnableSeriesTab` | off | The **Series** tab in video libraries (experimental, in development). |
+| `EnableArtistFeed` | off | The **Artists** tab in music libraries (experimental, in development). |
 | `FolderTabs` | empty | Music libraries whose tabs are their folders (JSON, see [Folder tabs](#folder-tabs)). |
 | `EnableShortVersionNames` | on | A detail page's version picker shows what follows the first " - " of each name (see [Short version names](#short-version-names)). |
 | `EnableExternalPlayer` | off | On Android, videos play in an external player (see [External player on Android](#external-player-on-android)). |
@@ -169,9 +170,22 @@ Service workers only run on HTTPS (or localhost), so plain `http://<server>:8096
 
 ## How it works
 
+### Building the web files
+
+`web/src/modernui/` holds Modern UI in parts split by feature: `NN-name.js` and `NN-name.css`, pieces of one script (one IIFE) and one style sheet, not modules. The `BteWeb` target in the csproj joins them byte for byte in file-name order into `obj/web/modernui.js` and `.css`, copies the other web files beside them and, when `node_modules/.bin/esbuild` exists (`npm ci`), minifies the scripts and the styles into `obj/web/min/`; those files are embedded in the DLL and are what WebInjector writes into the web client (compare hashes against `obj/web/min/`, not `web/`). `BteVersion` sets the version of a working build to the csproj's first three numbers and `1000 + git rev-list --count HEAD`; `-p:BteRelease=true` builds the csproj's version as it is.
+
+### The plugin's endpoints
+
+- `GET /BetterTheEmby/Lyrics/{Id}` (`Lyrics.cs`, signed in, only a song the user can see): `{ Source, Lines: [{ StartPositionTicks?, Text }] }` from the song's external lyrics, its tag (`LyricsReader`) or NetEase.
+- `GET /BetterTheEmby/FolderTabs` (`SettingsService.cs`, signed in): `{ FolderTabs }`, the folder-tabs JSON, kept out of `bettertheemby.settings.js` (which the sign-in page loads, so anyone can).
+
+### Emby versions
+
+`WebInjector.TestedEmbyVersions` lists the versions the plugin was tried on (4.9.5.0, 4.10.2.0). On another one it logs a warning at startup, and the settings page (from `testedEmby` in the settings script and `ApiClient.getSystemInfo()`) shows it at the top.
+
 `BetterTheEmby.dll` is a small server plugin (`IServerEntryPoint`). Each time the server starts, and each time its settings are saved, it:
 
-1. writes `bettertheemby.settings.js` from the settings, and the embedded `web/modernui.css`, `web/albumtint.js`, `web/modernui.js` and `web/pinyin.js` to `/system/dashboard-ui/`;
+1. writes `bettertheemby.settings.js` from the settings, and the embedded `modernui.css`, `albumtint.js`, `modernui.js` and `pinyin.js` (as the build made them, see Building the web files) to `/system/dashboard-ui/`;
 2. writes `web/serviceworker.js` over Emby's empty `/system/dashboard-ui/serviceworker.js` (or, with the cache off, a service worker that clears it);
 3. adds four lines before `</head>` in `/system/dashboard-ui/index.html`, each marked `<!--bettertheemby-->`:
    - `<script src="bettertheemby.settings.js?v=<hash>" defer>`

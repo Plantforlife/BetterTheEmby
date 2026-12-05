@@ -5,11 +5,20 @@
     <AssemblyName>BetterTheEmby</AssemblyName>
     <RootNamespace>BetterTheEmby</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Version>1.0.3.48</Version>
+    <!-- The public version: what a release (-p:BteRelease=true) is built as. Every other build, the ones deployed while
+         working, takes its first three numbers and 1000 + the commit count as the fourth (BteVersion below), so no
+         commit is needed to change the number, and a deployed build never has the number of a release. -->
+    <Version>1.0.4.2</Version>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- Emby reference assemblies copied from the server's /system folder -->
     <EmbyRefDir Condition="'$(EmbyRefDir)' == ''">$(MSBuildProjectDirectory)\ref</EmbyRefDir>
+    <!-- the web client's files as they go into the DLL: modernui.js/css joined from web/src, minified when esbuild is
+         installed (npm ci), otherwise as they are -->
+    <BteWebOut>$(MSBuildProjectDirectory)\obj\web\</BteWebOut>
+    <BteEsbuild Condition="'$(OS)' == 'Windows_NT'">$(MSBuildProjectDirectory)\node_modules\.bin\esbuild.cmd</BteEsbuild>
+    <BteEsbuild Condition="'$(OS)' != 'Windows_NT'">$(MSBuildProjectDirectory)/node_modules/.bin/esbuild</BteEsbuild>
+    <BteMinify Condition="'$(BteMinify)' == '' and Exists('$(BteEsbuild)')">true</BteMinify>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,14 +37,68 @@
     <None Remove="tests/**;tools/**;node_modules/**" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Include="web\albumtint.js" LogicalName="BetterTheEmby.albumtint.js" />
-    <EmbeddedResource Include="web\modernui.js" LogicalName="BetterTheEmby.modernui.js" />
-    <EmbeddedResource Include="web\modernui.css" LogicalName="BetterTheEmby.modernui.css" />
-    <EmbeddedResource Include="web\serviceworker.js" LogicalName="BetterTheEmby.serviceworker.js" />
-    <EmbeddedResource Include="web\pinyin.js" LogicalName="BetterTheEmby.pinyin.js" />
-    <EmbeddedResource Include="web\config.html" LogicalName="BetterTheEmby.config.html" />
-    <EmbeddedResource Include="web\config.js" LogicalName="BetterTheEmby.config.js" />
-  </ItemGroup>
+  <!-- ===== version ===== -->
+  <Target Name="BteVersion" BeforeTargets="GetAssemblyVersion;GenerateNuspec" Condition="'$(BteRelease)' != 'true'">
+    <Exec Command="git rev-list --count HEAD" ConsoleToMSBuild="true" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" WorkingDirectory="$(MSBuildProjectDirectory)">
+      <Output TaskParameter="ConsoleOutput" PropertyName="BteCommits" />
+      <Output TaskParameter="ExitCode" PropertyName="BteGitExit" />
+    </Exec>
+    <PropertyGroup>
+      <BteCommits Condition="'$(BteGitExit)' != '0' or '$(BteCommits)' == ''">0</BteCommits>
+      <BteBase>$([System.Version]::Parse('$(Version)').ToString(3))</BteBase>
+      <Version>$(BteBase).$([MSBuild]::Add(1000, $(BteCommits)))</Version>
+      <AssemblyVersion>$(Version)</AssemblyVersion>
+      <FileVersion>$(Version)</FileVersion>
+      <InformationalVersion>$(Version)</InformationalVersion>
+    </PropertyGroup>
+    <Message Importance="high" Text="BetterTheEmby $(Version) (a working build; -p:BteRelease=true builds the release $(BteBase))" />
+  </Target>
+
+  <!-- ===== web client files ===== -->
+  <UsingTask TaskName="BteJoin" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Parts ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Output ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // byte for byte, in file-name order: the parts are pieces of one script (or style sheet)
+        Directory.CreateDirectory(Path.GetDirectoryName(Output));
+        using (var o = File.Create(Output))
+            foreach (var p in Parts.Select(i => i.GetMetadata("FullPath")).OrderBy(f => Path.GetFileName(f), System.StringComparer.Ordinal))
+                using (var s = File.OpenRead(p)) s.CopyTo(o);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="BteWeb" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <BteJsParts Include="web\src\modernui\*.js" />
+      <BteCssParts Include="web\src\modernui\*.css" />
+    </ItemGroup>
+    <BteJoin Parts="@(BteJsParts)" Output="$(BteWebOut)modernui.js" />
+    <BteJoin Parts="@(BteCssParts)" Output="$(BteWebOut)modernui.css" />
+    <Copy SourceFiles="web\albumtint.js;web\serviceworker.js;web\pinyin.js;web\config.html;web\config.js" DestinationFolder="$(BteWebOut)" SkipUnchangedFiles="true" />
+    <PropertyGroup>
+      <BteServed>$(BteWebOut)</BteServed>
+      <BteServed Condition="'$(BteMinify)' == 'true'">$(BteWebOut)min\</BteServed>
+    </PropertyGroup>
+    <MakeDir Directories="$(BteWebOut)min" Condition="'$(BteMinify)' == 'true'" />
+    <Exec Condition="'$(BteMinify)' == 'true'" Command="&quot;$(BteEsbuild)&quot; &quot;$(BteWebOut)modernui.js&quot; &quot;$(BteWebOut)albumtint.js&quot; &quot;$(BteWebOut)config.js&quot; &quot;$(BteWebOut)serviceworker.js&quot; --minify --charset=utf8 --legal-comments=none --target=es2018 --log-level=warning --outdir=&quot;$(BteWebOut)min&quot;" />
+    <Exec Condition="'$(BteMinify)' == 'true'" Command="&quot;$(BteEsbuild)&quot; &quot;$(BteWebOut)modernui.css&quot; --minify --charset=utf8 --legal-comments=none --log-level=warning --outfile=&quot;$(BteWebOut)min\modernui.css&quot;" />
+    <Copy Condition="'$(BteMinify)' == 'true'" SourceFiles="$(BteWebOut)pinyin.js;$(BteWebOut)config.html" DestinationFolder="$(BteWebOut)min" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(BteServed)albumtint.js" LogicalName="BetterTheEmby.albumtint.js" />
+      <EmbeddedResource Include="$(BteServed)modernui.js" LogicalName="BetterTheEmby.modernui.js" />
+      <EmbeddedResource Include="$(BteServed)modernui.css" LogicalName="BetterTheEmby.modernui.css" />
+      <EmbeddedResource Include="$(BteServed)serviceworker.js" LogicalName="BetterTheEmby.serviceworker.js" />
+      <EmbeddedResource Include="$(BteServed)pinyin.js" LogicalName="BetterTheEmby.pinyin.js" />
+      <EmbeddedResource Include="$(BteServed)config.html" LogicalName="BetterTheEmby.config.html" />
+      <EmbeddedResource Include="$(BteServed)config.js" LogicalName="BetterTheEmby.config.js" />
+    </ItemGroup>
+    <Message Importance="high" Text="BetterTheEmby web files: $(BteServed)" />
+  </Target>
 
 </Project>

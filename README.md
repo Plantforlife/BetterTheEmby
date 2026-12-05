@@ -22,7 +22,7 @@
 
 全部功能都在一个插件 `BetterTheEmby.dll` 里。插件在服务器启动时把样式和脚本注入 Emby 自带的网页端，不需要手动改 Emby 的安装文件，也不需要另外部署前端。每一项功能都可以在插件设置页里关掉。
 
-> 需要 **Emby Server 4.9.5.0**。插件依赖这个版本网页端的结构，建议把镜像固定在 `emby/embyserver:4.9.5.0`。
+> 适用于 **Emby Server 4.9.5.0 和 4.10.2.0**（4.11.0.21 测试版也试过可用）。插件依赖网页端的结构，建议把镜像固定在测过的版本；在其他版本上插件照常运行，但会在日志和设置页里提示未经测试。
 
 ## 1.0.4.2 的完成情况
 
@@ -99,7 +99,7 @@
   - 当前行发光，其余行按距离模糊，滚动平滑。
   - 双语 LRC 歌词按组显示。
   - 鼠标指到某一行会显示它的时间，点击即跳转。
-  - Emby 自己的歌词需要 Emby Premiere。没有 Premiere 时，插件自己读取歌曲旁边的 `.lrc` 文件或歌曲里的歌词标签（FLAC、MP3）来显示，样式、滚动和点击跳转都一样；Emby 有歌词时仍用 Emby 的。可在设置里关掉。
+  - Emby 自己的歌词需要 Emby Premiere。没有 Premiere 时，插件自己读取歌曲旁边的 `.lrc` 文件或歌曲里的歌词标签（FLAC、MP3、M4A、OGG）来显示，都没有时可以从网易云音乐下载（会把歌名和歌手发给网易云），样式、滚动和点击跳转都一样；Emby 有歌词时仍用 Emby 的。可在设置里关掉。
 - 在播放条或专辑页和播放器之间切换时，封面会飞过去。
 - 开关歌词或播放队列时，电脑端封面、进度条和按钮随面板一起滑到新位置。
 - 电脑端底部播放条是一块圆角毛玻璃：左边曲目，中间播放控制和带前后时间的细进度条（颜色取自专辑封面），右边随机、循环、音量和队列。
@@ -265,16 +265,22 @@ Emby 网页端每次打开都要重新确认约 110 个文件。插件把 Emby �
 
 ## 编译
 
-需要 .NET SDK（6.0 或更新）。
+需要 .NET SDK（10.0；插件本身是 netstandard2.0），以及可选的 Node.js（用来精简网页文件）。
 
 ```bash
 # 从 Emby 服务器（容器里的 /system 目录）复制
 # MediaBrowser.Common.dll、MediaBrowser.Controller.dll、MediaBrowser.Model.dll 到 ./ref/
-dotnet build -c Release
+npm ci                      # 可选：装上 esbuild 后，编译时自动精简网页文件；不装就原样打包
+dotnet build -c Release     # 开发版：版本号第四位是 1000 + 提交数
+dotnet build -c Release -p:BteRelease=true   # 正式版：版本号就是 csproj 里写的
+dotnet test tests/BetterTheEmby.Tests        # 单元测试
 # 输出：bin/Release/netstandard2.0/BetterTheEmby.dll
 ```
 
-`ref/` 里的 Emby 程序集属于 Emby，只用于编译，不包含在本仓库中。
+- `ref/` 里的 Emby 程序集属于 Emby，只用于编译，不包含在本仓库中。
+- `web/src/modernui/` 里是现代外观的脚本和样式，按功能拆成多个文件，编译时按文件名顺序拼成 `modernui.js` 和 `modernui.css`（这些文件是同一个脚本的片段，不能单独运行）。
+- GitHub Actions 会在每次推送时编译并跑测试；推送 `v1.2.3` 这样的标签时，按正式版编译，并建一个附带 DLL 的草稿 Release。
+- 冒烟测试：`EMBY_URL=… EMBY_USER_ID=… EMBY_TOKEN=… npm run smoke`，用本机的 Edge（或 `BROWSER_CHANNEL=chrome`）打开服务器，检查插件脚本、各页面、插件接口和首页静止时的占用。
 
 ## 关闭与卸载
 
@@ -290,14 +296,19 @@ Plugin.cs              插件入口和设置项
 WebInjector.cs         启动和保存设置时注入网页资源，卸载时撤销
 NetEase.cs             网易云音乐元数据 / 图片提供者
 AppleMusic.cs          Apple Music 专辑提供者（iTunes 搜索接口）
-web/modernui.js        现代外观：横幅、背景、动画、媒体库标签、搜索、字母索引、手机布局
-web/modernui.css       现代外观的样式
+Lyrics.cs              插件自带歌词的接口（.lrc、歌词标签、网易云）
+LyricsReader.cs        读取 .lrc 和 FLAC/MP3/M4A/OGG 歌词标签、解析 LRC
+SettingsService.cs     登录后才给的设置（按文件夹分类）
+web/src/modernui/      现代外观：横幅、背景、动画、媒体库标签、搜索、字母索引、手机布局（脚本和样式，编译时拼接）
 web/albumtint.js       专辑配色、封面、歌词、播放器转场、流动背景、音乐淡入淡出
 web/serviceworker.js   网页端缓存
 web/pinyin.js          汉字拼音表（按需加载）
 web/config.html|.js    设置页
 docs/TECHNICAL.md      实现细节（英文）
 docs/images/           本文的截图
+tests/                 单元测试（xunit）
+tools/smoke.mjs        冒烟测试
+.github/workflows/     自动编译、测试和草稿 Release
 ```
 
 ## 已知限制
@@ -305,7 +316,7 @@ docs/images/           本文的截图
 - 手机布局、音乐库的艺人页和「系列」标签还在开发中（见[完成情况](#1042-的完成情况)），电脑端其余部分已经完成。
 - 音乐淡入淡出与过渡只在电脑浏览器里生效：iOS 的 Safari 和安卓浏览器在后台可能停掉 Web Audio。转码和 HLS 的音频只有淡入淡出，没有歌曲间过渡。
 - iPhone 的 Safari 里侧滑返回后页面会卡住几秒；不装插件的 Emby 网页端也一样。
-- 只针对 Emby 4.9.5.0 的网页端，其他版本的类名可能有变化。
+- 只在 Emby 4.9.5.0 和 4.10.2.0 的网页端上测过（4.11 测试版也试过），其他版本的类名可能有变化。
 - 只作用于 Emby 自带的网页端（浏览器，以及直接打开服务器网页的客户端），不影响 Emby 官方的原生 App。
 - 歌词模糊、页面模糊背景和播放器流动背景会用到 GPU，很老的显卡上可能掉帧。
 - 部分细节依赖较新的 CSS（`@starting-style`、`:has()`），旧浏览器上只是没有动画。
