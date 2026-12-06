@@ -47,8 +47,6 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         simplifyTabsDesc: 'Video libraries keep shows/films, suggestions and favourites; music libraries keep albums.',
         seriesTab: 'Series tab',
         seriesTabDesc: 'Lists the franchises of a video library, from Emby collections.',
-        artistFeed: 'Artists tab',
-        artistFeedDesc: 'One row per artist: photo, biography and albums.',
         folderTabs: 'Folder tabs (JSON)',
         folderTabsDesc: 'Music libraries whose tabs are their folders; see the README for the format. Empty: none.',
         shortVersionNames: 'Short version names',

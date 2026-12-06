@@ -52,8 +52,6 @@ namespace BetterTheEmby
         /// <summary>A "Series" tab in video libraries, built from Emby collections.</summary>
         public bool EnableSeriesTab { get; set; } = false;
 
-        /// <summary>An "Artists" tab in music libraries: one row per artist with photo, biography and albums.</summary>
-        public bool EnableArtistFeed { get; set; } = false;
 
         /// <summary>
         /// Music libraries whose tabs come from their folders, as JSON (see the README): which library, its tabs and

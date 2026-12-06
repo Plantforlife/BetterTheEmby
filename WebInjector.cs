@@ -191,7 +191,6 @@ namespace BetterTheEmby
                 phoneLayout = c.EnablePhoneLayout,
                 simplifyTabs = c.SimplifyLibraryTabs,
                 seriesTab = c.EnableSeriesTab,
-                artistFeed = c.EnableArtistFeed,
                 shortVersionNames = c.EnableShortVersionNames,
                 externalPlayer = c.EnableExternalPlayer,
                 externalPlayerPackage = c.ExternalPlayerPackage ?? string.Empty,

@@ -326,6 +326,15 @@
         return a.getUrl('Items/' + id + '/Images/Primary', { tag: tag, maxWidth: 160, quality: 90 });
     }
 
+    function artistArt(item) {
+        var own = artUrl(item), a = api();
+        if (own || !a) return Promise.resolve(own);
+        return Promise.resolve(a.getItems(a.getCurrentUserId(), {
+            AlbumArtistIds: item.Id, IncludeItemTypes: 'MusicAlbum', Recursive: true, SortBy: 'ProductionYear,SortName',
+            SortOrder: 'Descending', Limit: 1, EnableImageTypes: 'Primary', ImageTypeLimit: 1
+        })).then(function (res) { return artUrl((res.Items || [])[0]); }, function () { return null; });
+    }
+
     function routeInfo() {
         var h = location.hash || '';
         var q = h.indexOf('?') >= 0 ? h.slice(h.indexOf('?') + 1) : '';
@@ -445,7 +454,7 @@
             var bg = m.default || m, get = bg.getBackdropsFromOptions, set = bg.setBackdrops;
             function music(items) {
                 return !isDisabled() && items && items.length && items.every(function (it) {
-                    return (it.Type === 'MusicAlbum' || (it.Type === 'Audio' && it.MediaType === 'Audio')) && artUrl(it);
+                    return (it.Type === 'MusicAlbum' || it.Type === 'MusicArtist' || (it.Type === 'Audio' && it.MediaType === 'Audio')) && artUrl(it);
                 });
             }
             bg.getBackdropsFromOptions = function (items, options) {
@@ -1087,6 +1096,11 @@
         if (r.path.indexOf('item') === 0 && r.id) {
             getItem(r.id).then(function (item) {
                 if (token !== routeToken) return;
+                // an artist's page takes its tint from the photo, or without one from the newest album
+                if (item.Type === 'MusicArtist') {
+                    artistArt(item).then(function (url) { if (token === routeToken) setPage(url); });
+                    return;
+                }
                 var music = item.Type === 'MusicAlbum' || (item.Type === 'Audio' && item.MediaType === 'Audio');
                 setPage(music ? artUrl(item) : null);
             }, function () { if (token === routeToken) setPage(null); });
@@ -2038,6 +2052,7 @@
 
     window.AlbumTint = {
         refresh: update,
+        enabled: function () { return !isDisabled(); },
         disable: function () { try { localStorage.setItem(DISABLED_KEY, '1'); } catch (e) { } update(); },
         enable: function () { try { localStorage.removeItem(DISABLED_KEY); } catch (e) { } update(); },
         _schemeFor: schemeFor,

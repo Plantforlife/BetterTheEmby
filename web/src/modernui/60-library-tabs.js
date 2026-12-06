@@ -62,8 +62,7 @@
         if (type === 'music') {
             var folders = folderTabsFor(item);
             if (folders) return { keep: [], custom: folders.tabs.map(function (t, i) { return { id: t.id, name: t.name, slot: i }; }) };
-            // Emby's album grid, and the album artists as our feed
-            if (SETTINGS.artistFeed !== false) custom.push({ id: 'mui-artists', name: L('艺人', 'Artists'), slot: 'albumartists' });
+            // Emby's album grid
             return simplify || custom.length ? { keep: simplify ? ['albums'] : null, custom: custom } : null;
         }
         return null;

@@ -30,7 +30,6 @@ Dashboard → Plugins → BetterTheEmby → Settings. The server writes the web-
 | `EnableWebCache` | on | The service worker cache; off writes a service worker that clears the cache. |
 | `SimplifyLibraryTabs` | on | Libraries show only the tabs in use (see [Library tabs](#library-tabs-modernuijs-patchlibrarytabs)). |
 | `EnableSeriesTab` | off | The **Series** tab in video libraries (experimental, in development). |
-| `EnableArtistFeed` | off | The **Artists** tab in music libraries (experimental, in development). |
 | `FolderTabs` | empty | Music libraries whose tabs are their folders (JSON, see [Folder tabs](#folder-tabs)). |
 | `EnableShortVersionNames` | on | A detail page's version picker shows what follows the first " - " of each name (see [Short version names](#short-version-names)). |
 | `EnableExternalPlayer` | off | On Android, videos play in an external player (see [External player on Android](#external-player-on-android)). |

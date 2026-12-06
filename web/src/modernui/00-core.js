@@ -14,7 +14,7 @@
     var DISABLED_KEY = 'modernui.disabled';
     // the plugin's settings (its settings page); everything is on when they are missing
     var SETTINGS = Object.assign({
-        modernUI: true, phoneLayout: false, simplifyTabs: true, seriesTab: false, artistFeed: false, folderTabs: '',
+        modernUI: true, phoneLayout: false, simplifyTabs: true, seriesTab: false, folderTabs: '',
         smartSearch: true, pinyinSearch: true, pinyinIndex: true, shortVersionNames: true,
         externalPlayer: false, externalPlayerPackage: 'xyz.mpv.rex', externalPlayerMenu: false
     }, window.BetterTheEmbySettings || {});

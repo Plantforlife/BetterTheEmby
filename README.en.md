@@ -25,7 +25,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 | Music: album colours, lyrics, the player's flowing background, fades and transitions | Finished |
 | Metadata from NetEase Cloud Music and Apple Music | Finished |
 | **Phone layout** | In development, off by default: phones keep Emby's own pages |
-| **Music library: artist pages** (the Artists tab and an artist's page) | In development |
+| **Music library: artist pages** | In development |
 | **The Series tab** | In development |
 
 ## Features
@@ -191,7 +191,7 @@ Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/
 |---|---|
 | Look | Modern UI · Phone layout (off by default) · Web client cache |
 | Music | Album colours and lyrics · Film grain on the background (20) · Music fades and smart transitions · Transition between songs (Auto, Crossfade, Gapless, Off) · Crossfade length (6 s) |
-| Libraries | Simpler tabs · Series tab · Artists tab · Folder tabs (JSON) · Short version names |
+| Libraries | Simpler tabs · Series tab · Folder tabs (JSON) · Short version names |
 | Playback | External player on Android (off by default) · Package of the external player · Open in button (off by default) |
 | Search | Title search · Pinyin search · Pinyin A–Z index |
 | NetEase | Pause between lookups · Rotate client address (off by default) · Cookie (optional) |

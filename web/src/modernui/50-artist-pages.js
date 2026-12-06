@@ -10,7 +10,9 @@
         albums.then(function (res) {
             if (token !== itemToken) return;
             var pic = artistPicture(item, res.Items || []);
-            setPageBg(pic ? imgUrl(pic.id, 'Primary', pic.tag, 240, 60) : null, 'item');
+            // Album Tint colours the page from the same picture, as it does an album's; the blurred picture only without it
+            var tint = window.AlbumTint && window.AlbumTint.enabled && window.AlbumTint.enabled();
+            setPageBg(pic && !tint ? imgUrl(pic.id, 'Primary', pic.tag, 240, 60) : null, 'item');
             waitFor(function () {
                 var v = view && view.classList.contains('itemView') && !view.classList.contains('hide') ? view : document.querySelector('.itemView:not(.hide)');
                 return v && v.querySelector('.detailMainContainer .itemName-primary') ? v : null;
@@ -71,14 +73,11 @@
         var text = el('div', 'mui-about-text');
         bio.split(/\n+/).forEach(function (para) { if (para.trim()) text.appendChild(el('p', '', para.trim())); });
         card.appendChild(text);
+        // where the biography came from (the album count and genres are on the page already)
         var facts = el('div', 'mui-about-facts');
-        var bits = [];
-        if (res.TotalRecordCount) bits.push(albumCount(res.TotalRecordCount));
-        (item.Genres || []).slice(0, 3).forEach(function (g) { bits.push(g); });
-        bits.forEach(function (b) { facts.appendChild(el('span', '', b)); });
         var ne = item.ProviderIds && (item.ProviderIds.NetEaseArtist || item.ProviderIds.neteaseartist);
         if (ne) {
-            var link = el('a', 'mui-about-src', L('网易云音乐', 'NetEase Cloud Music'));
+            var link = el('a', 'mui-about-src', L('来自网易云音乐', 'From NetEase Cloud Music'));
             link.href = 'https://music.163.com/#/artist?id=' + encodeURIComponent(ne);
             link.target = '_blank';
             link.rel = 'noopener';
