@@ -28,17 +28,27 @@ namespace BetterTheEmby
         public string Id { get; set; }
     }
 
+    // The lyrics NetEase gave belong to another recording: the next song there that fits as well.
+    [Route("/BetterTheEmby/Lyrics/{Id}/Rematch", "POST", Summary = "Other lyrics from NetEase for a song whose lyrics came from there")]
+    [Authenticated]
+    public class RematchPluginLyrics : IReturn<PluginLyrics>
+    {
+        public string Id { get; set; }
+    }
+
     public class PluginLyrics
     {
         /// <summary>"file", "tag", "netease", or empty when there are none (or the setting is off).</summary>
         public string Source { get; set; } = string.Empty;
         public List<PluginLyricsLine> Lines { get; set; } = new List<PluginLyricsLine>();
+        /// <summary>NetEase did not answer: there may be lyrics, ask again later.</summary>
+        public bool Unavailable { get; set; }
+        /// <summary>After a rematch: these are other lyrics than before.</summary>
+        public bool Changed { get; set; }
     }
 
     public class LyricsService : BaseApiService
     {
-        private static readonly TimeSpan MissKeptFor = TimeSpan.FromDays(7);
-
         private readonly ILibraryManager _library;
         private readonly IMediaSourceManager _mediaSources;
         private readonly IAuthorizationContext _authorization;
@@ -61,12 +71,8 @@ namespace BetterTheEmby
         {
             var result = new PluginLyrics();
             var config = Plugin.Instance?.Configuration;
-            if (config != null && (!config.EnablePluginLyrics || !config.EnableAlbumTint)) return result;
-            if (request == null || !long.TryParse(request.Id, out var id)) return result;
-
-            var user = _authorization.GetAuthorizationInfo(Request)?.User;
-            var song = _library.GetItemById(id) as Audio;
-            if (user == null || song == null || string.IsNullOrEmpty(song.Path) || !song.IsVisibleStandalone(user)) return result;
+            var song = SongFor(request?.Id);
+            if (song == null) return result;
 
             string text = null;
             try
@@ -84,16 +90,62 @@ namespace BetterTheEmby
             }
             catch (Exception e)
             {
-                _logger.Debug("BetterTheEmby: no lyrics read from the files of {0}: {1}", id, e.Message);
+                _logger.Debug("BetterTheEmby: no lyrics read from the files of {0}: {1}", song.InternalId, e.Message);
             }
             if (string.IsNullOrWhiteSpace(text) && (config == null || config.EnableOnlineLyrics))
             {
-                text = await OnlineLyrics(song, CancellationToken.None).ConfigureAwait(false);
-                if (!string.IsNullOrWhiteSpace(text)) result.Source = "netease";
+                try
+                {
+                    text = await OnlineLyrics(song, CancellationToken.None).ConfigureAwait(false);
+                    if (!string.IsNullOrWhiteSpace(text)) result.Source = "netease";
+                }
+                catch (NetEaseUnavailableException) { result.Unavailable = true; }
             }
             if (!string.IsNullOrWhiteSpace(text)) result.Lines = LyricsReader.Parse(text);
             if (result.Lines.Count == 0) result.Source = string.Empty;
             return result;
+        }
+
+        public async Task<object> Post(RematchPluginLyrics request)
+        {
+            var result = new PluginLyrics();
+            var config = Plugin.Instance?.Configuration;
+            var song = SongFor(request?.Id);
+            if (song == null || config?.EnableOnlineLyrics == false) return result;
+            var cache = CacheFor(song);
+            if (!cache.Read(out var lyrics) || lyrics == null) return result; // only lyrics that came from NetEase
+            try
+            {
+                // those already turned down are left out, until every one has been: then it starts over
+                var refused = cache.TurnedDown();
+                refused.Add(lyrics.SongId);
+                var found = await Fetch(song, refused, true, CancellationToken.None).ConfigureAwait(false);
+                if (found == null && refused.Count > 1)
+                {
+                    refused = new HashSet<long> { lyrics.SongId };
+                    found = await Fetch(song, refused, true, CancellationToken.None).ConfigureAwait(false);
+                }
+                if (found == null) return result;
+                cache.TurnDown(refused);
+                cache.Write(found);
+                _logger.Info("NetEase: other lyrics for \"{0}\", from song {1} instead of {2}", song.Name, found.SongId, lyrics.SongId);
+                result.Source = "netease";
+                result.Lines = LyricsReader.Parse(found.Text);
+                result.Changed = true;
+            }
+            catch (NetEaseUnavailableException) { result.Unavailable = true; }
+            return result;
+        }
+
+        // the song with this id, when the lyrics are on and the signed-in user can see it
+        private Audio SongFor(string itemId)
+        {
+            var config = Plugin.Instance?.Configuration;
+            if (config != null && (!config.EnablePluginLyrics || !config.EnableAlbumTint)) return null;
+            if (!long.TryParse(itemId, out var id)) return null;
+            var user = _authorization.GetAuthorizationInfo(Request)?.User;
+            var song = _library.GetItemById(id) as Audio;
+            return user == null || song == null || string.IsNullOrEmpty(song.Path) || !song.IsVisibleStandalone(user) ? null : song;
         }
 
         // The song's external lyrics as Emby found them (its default one first), then an .lrc beside it by its name
@@ -115,31 +167,33 @@ namespace BetterTheEmby
         }
 
         // NetEase, by title, artists and length; kept in Emby's cache folder (a song without lyrics there is asked again
-        // after a week), so a song is looked up once
+        // after a week), so a song is looked up once. Throws when NetEase did not answer: that is not kept, the song is
+        // asked again the next time.
         private async Task<string> OnlineLyrics(Audio song, CancellationToken cancellationToken)
         {
-            var dir = Path.Combine(_paths.CachePath, "bettertheemby-lyrics");
-            var hit = Path.Combine(dir, song.InternalId + ".lrc");
-            var miss = Path.Combine(dir, song.InternalId + ".none");
-            try
-            {
-                if (File.Exists(hit)) return File.ReadAllText(hit);
-                if (File.Exists(miss) && DateTime.UtcNow - File.GetLastWriteTimeUtc(miss) < MissKeptFor) return null;
-                var artists = (song.Artists ?? new string[0]).Concat(song.AlbumArtists ?? new string[0]).Distinct().ToArray();
-                var found = await _netEase.FindSong(song.Name, artists, (song.RunTimeTicks ?? 0) / 10000, cancellationToken).ConfigureAwait(false);
-                var text = found == null ? null : NetEaseClient.MergeLyrics(await _netEase.GetLyric(found.id, cancellationToken).ConfigureAwait(false));
-                Directory.CreateDirectory(dir);
-                if (string.IsNullOrWhiteSpace(text)) { File.WriteAllText(miss, found == null ? "no match" : "no lyrics " + found.id); return null; }
-                File.WriteAllText(hit, text);
-                _logger.Info("NetEase: lyrics for \"{0}\" from song {1}", song.Name, found.id);
-                return text;
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception e)
-            {
-                _logger.Debug("NetEase: no lyrics for {0}: {1}", song.InternalId, e.Message);
-                return null;
-            }
+            var cache = CacheFor(song);
+            if (cache.Read(out var kept)) return kept?.Text;
+            var found = await Fetch(song, cache.TurnedDown(), false, cancellationToken).ConfigureAwait(false);
+            cache.Write(found);
+            if (found != null) _logger.Info("NetEase: lyrics for \"{0}\" from song {1}", song.Name, found.SongId);
+            return found?.Text;
         }
+
+        // the lyrics of the first song that fits and has some, of at most three asked
+        private async Task<CachedLyrics> Fetch(Audio song, ICollection<long> except, bool thorough, CancellationToken cancellationToken)
+        {
+            var songs = await _netEase.FindSongs(song.Name, ArtistsOf(song), LengthOf(song), thorough, cancellationToken).ConfigureAwait(false);
+            foreach (var candidate in songs.Where(s => !except.Contains(s.id)).Take(3))
+            {
+                var text = NetEaseClient.MergeLyrics(await _netEase.GetLyric(candidate.id, cancellationToken).ConfigureAwait(false));
+                if (!string.IsNullOrWhiteSpace(text)) return new CachedLyrics { SongId = candidate.id, Text = text };
+            }
+            return null;
+        }
+
+        private static string[] ArtistsOf(Audio song) => (song.Artists ?? new string[0]).Concat(song.AlbumArtists ?? new string[0]).Distinct().ToArray();
+        private static long LengthOf(Audio song) => (song.RunTimeTicks ?? 0) / 10000;
+
+        private LyricsCache CacheFor(Audio song) => new LyricsCache(Path.Combine(_paths.CachePath, "bettertheemby-lyrics"), song.InternalId, song.Name, ArtistsOf(song), LengthOf(song), _logger);
     }
 }

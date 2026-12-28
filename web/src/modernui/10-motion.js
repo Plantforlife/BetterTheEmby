@@ -41,9 +41,6 @@
         var view = e.target;
         if (!view || !view.classList) return;
         artworkAccount();
-        // phones: the page comes back where it was left, a new one starts at the top (see "the document scrolls")
-        if (docScroll && view.classList.contains('page')) docRestore((e.detail || {}).isRestored ? pageFrame(view) : null);
-        if (view.classList.contains('page')) markScrolled();
         // dashboard pages (settings, plugins) aren't views: they get no art, and the last page's goes
         if (!view.classList.contains('view')) {
             if (view.classList.contains('page')) {
@@ -52,7 +49,6 @@
                 artPage = false;
                 root.classList.remove('mui-videoitem', 'mui-haslogo-page');
                 setPageBg(null);
-                if (isPhone()) phoneRoute(view, routeInfo(), true);
             }
             return;
         }
@@ -61,9 +57,8 @@
         view.__muiRouteUrl = detail.url;
         prevOsd = isOsd;
         hookEmby();
-        if (isPhone()) phoneRoute(view, r, back);
         var detail = r.path === 'item';
-        if (detail && !restored && !isPhone()) {
+        if (detail && !restored) {
             // Only video details share the preceding video's hero. A person/album card already identifies
             // the new layout: carrying a hero there left .mui-hashero padding after the art was removed.
             var type = flyFrom && flyFrom.type;
@@ -76,7 +71,7 @@
         var flying = startFlight(view, r, back, isOsd);
         // Album Tint animates the way into and out of the music player
         var albumTint = window.AlbumTint && (isOsd || wasOsd) && playingAudio(), entrance = [];
-        if (!albumTint && !isOsd && !isPhone()) {
+        if (!albumTint && !isOsd) {
             if (wasOsd || firstView) {
                 // leaving the video player (Emby brings back the page, the header and the drawer at once), or
                 // the first page after start: the three fade in together
@@ -98,7 +93,7 @@
         // the cards of the last page don't rise in on this one; this page's rise in with it (holdEntrance)
         revealUntil = 0;
         revealPending = [];
-        var reveal = !restored && !isOsd && !isPhone();
+        var reveal = !restored && !isOsd;
         if (reveal && r.path === 'item') choreo = { view: view, until: Date.now() + 4000 };
         if (restored) entrance = [];
         holdEntrance(view, r, entrance, function (ready) {
@@ -196,11 +191,11 @@
     // The menu of a select (version, audio, subtitles) opens as an action sheet that Emby places 26px left of the
     // select, to make room for a check-mark column in front of every entry; the entries' text then lined up with
     // nothing. It is placed at the select's own left edge instead, with the same space on all four sides of each entry
-    // and a dot in front of the chosen one (modernui.css, .mui-select-menu). Phones keep Emby's bottom sheets.
+    // and a dot in front of the chosen one (modernui.css, .mui-select-menu).
     var selectOpened = null;
     function alignSelectMenu(sheet, retried) {
         var from = selectOpened;
-        if (!from || Date.now() - from.at > 1500 || !from.wrapper.isConnected || isPhone()) return;
+        if (!from || Date.now() - from.at > 1500 || !from.wrapper.isConnected) return;
         if (sheet.style.position !== 'fixed' || !sheet.style.left) {
             // not placed by Emby yet (or a bottom sheet): look once more after it has had a frame
             if (!retried) requestAnimationFrame(function () { alignSelectMenu(sheet, true); });
@@ -227,7 +222,6 @@
         updatePageArt(view, r);
         updateSpotlights();
         shortVersionNames(view);
-        shortRowTitles(view);
         homeAlbumTitles(view);
         markLoaded(view);
         setTimeout(function () { markLoaded(view); }, 1500);
@@ -291,11 +285,10 @@
         tabsQueued = requestAnimationFrame(function () { tabsQueued = 0; syncTabs(false); });
     }
 
-    // the tab we leave stops sliding in, and on phones keeps its place in the document (see "the document scrolls")
+    // the tab we leave stops sliding in
     function onBeforeTabChange(e) {
         var bar = e.target;
         if (bar && bar.classList && bar.classList.contains('tabs-viewmenubar')) stopTabSlide(document.querySelector('.view.withTabs:not(.hide)'));
-        if (docScroll && bar && bar.classList && bar.classList.contains('tabs-viewmenubar')) docSave(pageFrame());
     }
 
     function stopTabSlide(view) {
@@ -310,8 +303,6 @@
         var d = e.detail || {}, bar = e.target, to = d.selectedTabIndex, from = d.previousIndex;
         if (!bar || !bar.classList || !bar.classList.contains('tabs-viewmenubar')) return;
         if (to == null || from == null || +from < 0 || +to === +from) return;
-        // Emby has made the new tab active by now: it comes back where it was left
-        if (docScroll) docRestore(pageFrame());
         if (reduceMotion || !window.MutationObserver) return;
         var view = document.querySelector('.view.withTabs:not(.hide)');
         if (!view) return;
@@ -340,10 +331,10 @@
             revealUntil = 0;
             revealPending = [];
             // its content moves, not the tab itself, whose A-Z index is fixed to the screen
-            var phone = isPhone(), width = c.clientWidth || view.clientWidth || window.innerWidth;
-            var distance = phone ? Math.min(32, Math.max(20, width * .07)) : Math.min(96, Math.max(40, width * .06));
+            var width = c.clientWidth || view.clientWidth || window.innerWidth;
+            var distance = Math.min(96, Math.max(40, width * .06));
             stopTabSlide(view);
-            var animation = view.__muiTabSlide = slide(content, direction * distance, phone ? 260 : 360);
+            var animation = view.__muiTabSlide = slide(content, direction * distance, 360);
             if (animation) animation.finished.then(clear, clear);
             function clear() { if (view.__muiTabSlide === animation) view.__muiTabSlide = null; }
         }
@@ -468,7 +459,7 @@
 
     var tilt = null, tiltFrame = 0, tiltX = 0, tiltY = 0;
     function onPointerMove(e) {
-        if (e.pointerType !== 'mouse' || reduceMotion || isPhone()) return;
+        if (e.pointerType !== 'mouse' || reduceMotion) return;
         var t = e.target, card = t && t.closest ? t.closest('.card-hoverable') : null, ic = card && card.parentNode;
         var box = ic && ic.classList && ic.classList.contains('itemsContainer') && !ic.classList.contains('detailImageContainer') &&
             !ic.classList.contains('osdPosterContainer') ? card.querySelector(':scope > .cardBox') : null;

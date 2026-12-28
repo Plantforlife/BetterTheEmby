@@ -38,8 +38,6 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         transitionGapless: 'Gapless: only the pause between songs goes, no crossing, fade-outs play to the end',
         transitionOff: 'Off: Emby\'s own changes',
         crossfadeSeconds: 'Crossfade length (seconds)',
-        phoneLayout: 'Phone layout',
-        phoneLayoutDesc: 'On: phones get the plugin\'s phone pages, after Emby\'s iOS app (still being worked on). Off: phones show Emby\'s own pages, with only the plugin\'s functions there (external player, Open in, pinyin search).',
         webCache: 'Web client cache',
         webCacheDesc: 'Caches the web client\'s files in the browser (HTTPS only), so it opens faster.',
         libraries: 'Libraries',
@@ -70,7 +68,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
         netEase: 'NetEase Cloud Music',
         netEaseSpacing: 'Pause between lookups (ms)',
         rotateAddress: 'Rotate client address',
-        rotateAddressDesc: 'Sends a different mainland address in X-Real-IP with every lookup, which gets past NetEase\'s per-address limit. NetEase does not offer this and it may stop working; turn it on at your own discretion.',
+        rotateAddressDesc: 'Sends a different mainland address in X-Real-IP with every lookup, which gets past NetEase\'s per-address limit; when that address is taken for one abroad, the lookup is made again under the server\'s own. NetEase does not offer this and it may stop working; turn it on at your own discretion.',
         netEaseCookie: 'NetEase cookie (optional)',
         netEaseCookieDesc: 'Used only when an anonymous lookup is refused. The whole Cookie header or just the MUSIC_U value; a spare account is best.',
         save: 'Save'
@@ -180,6 +178,11 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-textarea'
             // a warning on an Emby version the plugin hasn't been tried on
             ApiClient.getSystemInfo().then(function (info) {
                 var tried = (window.BetterTheEmbySettings || {}).testedEmby || [], box = view.querySelector('#bteCompat');
+                if (box && !window.BetterTheEmbySettings) {
+                    box.textContent = t('网页端还没有加载插件的文件。先按 Ctrl+F5 刷新；刷新后仍有这条提示，说明 Emby 没有权限写网页目录，做法见 README 的「安装」。', 'The web client has not loaded the plugin\'s files. Reload it with Ctrl+F5; if this stays, Emby may not write to its web folder: see Installation in the README.');
+                    box.hidden = false;
+                    return;
+                }
                 if (!box || !info || !info.Version || !tried.length || tried.indexOf(info.Version) >= 0) return;
                 box.textContent = t('当前 Emby {0} 未经本插件测试（已测试：{1}），个别页面可能显示异常；有问题时可在下面关掉对应功能。', 'Emby {0} has not been tried with this plugin (tried: {1}); some pages may look wrong, and each part can be turned off below.').replace('{0}', info.Version).replace('{1}', tried.join(', '));
                 box.hidden = false;

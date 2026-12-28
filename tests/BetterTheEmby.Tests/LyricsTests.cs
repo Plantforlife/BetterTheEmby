@@ -163,8 +163,19 @@ namespace BetterTheEmby.Tests
         public void PicksTheSameTitleByTheSameArtistAndAboutAsLong()
         {
             var found = new[] { Song(1, "易燃易爆炸 (Live)", "陈粒", 200000), Song(2, "易燃易爆炸", "别人", 201000), Song(3, "易燃易爆炸", "陈粒", 260000), Song(4, "易燃易爆炸", "陈粒", 201500) };
-            Assert.Equal(4, NetEaseClient.PickSong("易燃易爆炸", new[] { "陈粒" }, 202000, found).id);
-            Assert.Null(NetEaseClient.PickSong("易燃易爆炸", new[] { "陈粒" }, 120000, found));
+            Assert.Equal(new long[] { 4 }, NetEaseClient.PickSongs("易燃易爆炸", new[] { "陈粒" }, 202000, found).Select(s => s.id));
+            Assert.Empty(NetEaseClient.PickSongs("易燃易爆炸", new[] { "陈粒" }, 120000, found));
+        }
+
+        [Fact]
+        public void AnEncryptedAnswerIsNoAnswer()
+        {
+            var encrypted = NetEaseClient.ReadAnswer<NeSongSearch>("{\"result\":\"9f86d081884c7d659a2feaa0c55ad015\",\"code\":200,\"abroad\":true}");
+            Assert.Equal(NetEaseClient.EncryptedAnswer, encrypted.code);
+            Assert.Null(encrypted.result);
+            var plain = NetEaseClient.ReadAnswer<NeSongSearch>("{\"result\":{\"songs\":[{\"id\":7,\"name\":\"a\"}]},\"code\":200}");
+            Assert.Equal(200, plain.code);
+            Assert.Equal(7, plain.result.songs.Single().id);
         }
 
         [Fact]
@@ -173,6 +184,46 @@ namespace BetterTheEmby.Tests
             var merged = NetEaseClient.MergeLyrics(new NeLyric { lrc = new NeLyricText { lyric = "[00:01.00]Hello" }, tlyric = new NeLyricText { lyric = "[00:01.00]你好" } });
             Assert.Equal(new[] { "Hello", "你好" }, LyricsReader.Parse(merged).Select(l => l.Text));
             Assert.Null(NetEaseClient.MergeLyrics(new NeLyric { nolyric = true, lrc = new NeLyricText { lyric = "[00:01]x" } }));
+        }
+    }
+
+    public class LyricsCacheTests : IDisposable
+    {
+        readonly string _dir = Path.Combine(Path.GetTempPath(), "bte-lyrics-" + Guid.NewGuid().ToString("N"));
+        LyricsCache Cache(string title = "歌", long id = 7) => new LyricsCache(_dir, id, title, new[] { "歌手" }, 200000, null);
+        public void Dispose() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
+
+        [Fact]
+        public void KeepsLyricsWithTheirSongAndThatThereAreNone()
+        {
+            Assert.False(Cache().Read(out _));
+            Cache().Write(null);
+            Assert.True(Cache().Read(out var none));
+            Assert.Null(none);
+            Cache().Write(new CachedLyrics { SongId = 42, Text = "[00:01.00]一\n[00:02.00]二" });
+            Assert.True(Cache().Read(out var kept));
+            Assert.Equal(42, kept.SongId);
+            Assert.Equal(new[] { "一", "二" }, LyricsReader.Parse(kept.Text).Select(l => l.Text));
+        }
+
+        [Fact]
+        public void ASongUnderAnotherTitleIsLookedUpAgain()
+        {
+            Cache().Write(new CachedLyrics { SongId = 42, Text = "[00:01.00]一" });
+            Cache(id: 71).Write(new CachedLyrics { SongId = 43, Text = "[00:01.00]别的歌" });
+            Assert.False(Cache("歌 (Live)").Read(out _));
+            Cache("歌 (Live)").Write(null);
+            Assert.False(Cache().Read(out _));       // the old name's file is gone
+            Assert.True(Cache(id: 71).Read(out _));  // another item's is not
+        }
+
+        [Fact]
+        public void RemembersWhatWasTurnedDown()
+        {
+            Assert.Empty(Cache().TurnedDown());
+            Cache().TurnDown(new long[] { 42, 43 });
+            Cache().Write(new CachedLyrics { SongId = 44, Text = "x" });
+            Assert.Equal(new long[] { 42, 43 }, Cache().TurnedDown().OrderBy(i => i));
         }
     }
 }

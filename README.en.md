@@ -2,7 +2,7 @@
 
 [中文](README.md) · **English**
 
-A server plugin that gives the Emby 4.9 web client a modern look and the things it is missing: Apple-TV-style home and detail pages, Apple-Music-style album colours and lyrics with a flowing player background, fades and smart transitions between songs, smooth motion, simpler library tabs, title and pinyin search, and artist and album facts from NetEase Cloud Music and Apple Music.
+A server plugin that gives the Emby 4.9 and 4.10 web client a modern look and the things it is missing: Apple-TV-style home and detail pages, Apple-Music-style album colours and lyrics with a flowing player background, fades and smart transitions between songs, smooth motion, simpler library tabs, title and pinyin search, and artist and album facts from NetEase Cloud Music and Apple Music.
 
 <p align="center"><img src="docs/images/anim-home.avif" width="100%" alt="The home page: the banner goes on to the next slide and the page art follows; scrolling down, the cards under the pointer lift, lean and catch the light"></p>
 <p align="center"><sub>The home page: the art behind the page follows the banner to its next slide; further down, the cards under the pointer lift, lean and catch the light (the animations on this page are recordings of the real thing)</sub></p>
@@ -15,16 +15,16 @@ A server plugin that gives the Emby 4.9 web client a modern look and the things 
 
 Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles and scripts to Emby's own web client, so nothing in Emby's installation is edited by hand and no separate front end is deployed. Every part can be turned off in the plugin's settings page.
 
-> For **Emby Server 4.9.5.0 and 4.10.2.0** (the 4.11.0.21 beta was tried and works too). The plugin follows the web client's structure, so pin your image to a version it was tried on; on another one it still runs, with a warning in the log and on its settings page.
+> For **Emby Server 4.9.5.0, 4.10.2.0 and 4.10.3.0** (the 4.11.0.21 beta was tried and works too). The plugin follows the web client's structure, so pin your image to a version it was tried on; on another one it still runs, with a warning in the log and on its settings page.
 
-## Status in 1.0.4.2
+## Status in 1.0.5
 
 | Part | Status |
 |---|---|
 | Desktop: home, details, libraries, search, video player | Finished |
 | Music: album colours, lyrics, the player's flowing background, fades and transitions | Finished |
 | Metadata from NetEase Cloud Music and Apple Music | Finished |
-| **Phone layout** | In development, off by default: phones keep Emby's own pages |
+| Phones | Emby's own pages, with the external player, pinyin search and other functions added |
 | **Music library: artist pages** | In development |
 | **The Series tab** | In development |
 
@@ -78,7 +78,7 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 - **Flowing background**: on the full-screen player five colours from the cover drift slowly into each other, like light under water under a light film grain whose strength is a setting; when the song changes, the new cover's colours spread from the cover over the screen (WebGL, drawn only while the player shows; still with "Reduce motion").
 - **Fades and smart transitions** (desktop browsers): a song fades in when started by hand or resumed and out when paused, stopped or changed, and a seek dips for a moment. Songs that follow each other don't stop in between: a second player goes on with the end of the old song while Emby loads the next. Changing songs by hand crosses too (at most 2 seconds). *Auto* joins the next track of the same album seamlessly (timed by how long Emby takes to start a song, measured on every change), crosses into other songs (6 seconds by default) and hands an end that fades out or falls silent over early; *Crossfade*, *Gapless* and *Off* can be picked on the settings page.
 - Phones and desktops use the same cover sample; album gradients keep inherited artist artwork out.
-- Apple-Music-style covers and lyrics: the current line glows, the others blur with distance, the list glides; bilingual LRC lines are kept together. Point at a line to see its time and click to jump there. Emby's own lyrics need Emby Premiere; without it, the plugin reads the `.lrc` file beside the song or the lyrics tag in the song (FLAC, MP3, M4A, Ogg), or with none of those can download them from NetEase Cloud Music (the title and artists are sent there), and shows them the same way. When Emby has lyrics, Emby's are used. It can be turned off in the settings.
+- Apple-Music-style covers and lyrics: the current line glows, the others blur with distance, the list glides; bilingual LRC lines are kept together. Point at a line to see its time and click to jump there. Emby's own lyrics need Emby Premiere; without it, the plugin reads the `.lrc` file beside the song or the lyrics tag in the song (FLAC, MP3, M4A, Ogg), or with none of those can download them from NetEase Cloud Music (the title and artists are sent there), and shows them the same way. When downloaded lyrics are the wrong ones, *Wrong? Try others* under the last line gets the next match. When Emby has lyrics, Emby's are used. It can be turned off in the settings.
 - Desktop lyrics and queue panels continue from their current position when switched mid-animation. Opening or closing one glides the cover, timeline and buttons to their new place with it.
 - The desktop now-playing bar is a docked frosted-glass player (track, transport with a slim progress bar between elapsed time and duration in the album's colour, shuffle, repeat, volume and queue).
 - The cover flies between the now-playing bar or album page and the player.
@@ -128,19 +128,12 @@ Everything lives in one plugin, `BetterTheEmby.dll`. On start it adds its styles
 
 ### Phones
 
-> **In development and off by default.** Phones keep Emby's own pages, with the external player, Open in and pinyin search still working. **Phone layout** on the settings page turns on the layout below, which is usable but unfinished.
+Phones show Emby's own pages. The plugin leaves their look alone and adds these:
 
-- After Emby's iOS app: pages that run on under Safari's status bar and toolbar, a fixed header with search on the right that gets a band once the page scrolls (no tab bar), compact rows with a blue 更多, and details drawn as a layer at the top of the page: artwork behind the header fading into a page tinted from it, the centred logo, facts, a blue 继续 16:04 / 播放 pill and small round buttons.
-- On a show, the episode row picks what Play plays: the selected episode's name, date and outline follow, and the pill switches between 继续 and 播放.
-- Round buttons on details for played, favourite, Open in, version, audio track and subtitles (the choice goes to Play), and a version panel listing each version's size, bit rate, resolution and codec; ⋯ in the header opens Emby's menu. Further down come the stills, and once Play scrolls away a small Play stays in the header. A library keeps its views, sort and filter in a ⋯ menu; a season opens as a plain episode list, a person as a grid of their films and shows.
-- A details page slides in from the right over the page it was opened from; going back returns to where you were. Pages appear once, in their final shape, with no blurred layers or effects tied to scrolling.
-- On the music player the big cover morphs into the small one beside the title and back; the now-playing bar is a floating mini player; smaller lyrics and translations fit whole phrases.
-
-These work on phones with or without the phone layout:
-
+- **Title and pinyin search, the pinyin A–Z index**: as on the desktop.
 - **External player on Android** (off by default): videos open in REX Player, mpv or another player installed on the phone, in the version you picked and from where Emby would have started, while the web client keeps its look. Add the web client to the home screen in Chrome to use it like an app.
 - **Open in** (off by default): a detail page button that opens the video in PotPlayer, IINA, Infuse, VLC, mpv, MX Player, nPlayer or another player on this device, with the picked version and subtitles. The player list comes from [embyLaunchPotplayer](https://github.com/bpking1/embyExternalUrl) (MIT).
-- **Real full screen on iPhone**: in Safari, Share → *Add to Home Screen*. Opened from the Home Screen, Emby runs without Safari's bars and the page reaches under the status bar.
+- **Real full screen on iPhone**: in Safari, Share → *Add to Home Screen*. Opened from the Home Screen, Emby runs without Safari's bars.
 
 ### Metadata: NetEase Cloud Music and Apple Music
 
@@ -167,7 +160,15 @@ The same server, film and song: on the left the web app that comes with Emby 4.9
 
 1. Download `BetterTheEmby.dll` from the [latest release](https://github.com/Plantforlife/BetterTheEmby/releases/latest) (or build it, below).
 2. Copy it into Emby's plugin folder: `<emby-config>/plugins/`.
-3. Restart Emby, then reload the browser (Ctrl+F5).
+3. With Docker, let Emby write to its own web folder: give the container the environment variables `UID=0` and `GID=0`. The official image runs Emby as an ordinary user (2:2) that may not, and then the plugin loads but nothing looks different.
+4. Restart Emby, then reload the browser (Ctrl+F5).
+
+If you'd rather not run Emby as root, give just the web folder to its user and restart the container (again each time the container is recreated or updated):
+
+```bash
+docker exec -u 0 <container> chown -R 2:2 /system/dashboard-ui
+docker restart <container>
+```
 
 Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/TECHNICAL.md#upgrading-from-albumtint).
 
@@ -189,7 +190,7 @@ Upgrading from *Album Tint & Modern UI* (`AlbumTint.dll`)? See [Upgrading](docs/
 
 | Group | Settings |
 |---|---|
-| Look | Modern UI · Phone layout (off by default) · Web client cache |
+| Look | Modern UI · Web client cache |
 | Music | Album colours and lyrics · Film grain on the background (20) · Music fades and smart transitions · Transition between songs (Auto, Crossfade, Gapless, Off) · Crossfade length (6 s) |
 | Libraries | Simpler tabs · Series tab · Folder tabs (JSON) · Short version names |
 | Playback | External player on Android (off by default) · Package of the external player · Open in button (off by default) |
@@ -232,9 +233,10 @@ WebInjector.cs         adds the web files on start and on saving settings, remov
 NetEase.cs             NetEase Cloud Music metadata and image provider
 AppleMusic.cs          Apple Music album provider (iTunes Search API)
 Lyrics.cs              the plugin's own lyrics (.lrc, lyrics tags, NetEase)
+LyricsCache.cs         keeps the lyrics from NetEase
 LyricsReader.cs        reads .lrc files and FLAC/MP3/M4A/Ogg lyrics tags, parses LRC
 SettingsService.cs     settings given only after signing in (folder tabs)
-web/src/modernui/      Modern UI: banners, art, motion, library tabs, search, A–Z index, phone layout (script and styles, joined by the build)
+web/src/modernui/      Modern UI: banners, art, motion, library tabs, search, A–Z index (script and styles, joined by the build)
 web/albumtint.js       album colours, covers, lyrics, player transitions, flowing background, music fades
 web/serviceworker.js   web client cache
 web/pinyin.js          pinyin of CJK characters (loaded when needed)
@@ -248,10 +250,10 @@ tools/smoke.mjs        smoke test
 
 ## Known limitations
 
-- The phone layout, the music library's artist pages and the Series tab are still in development (see [Status](#status-in-1042)); the rest of the desktop layout is finished.
+- The music library's artist pages and the Series tab are still in development (see [Status](#status-in-105)); the rest of the desktop layout is finished. Phones get functions only, no new look.
 - Music fades and transitions are for desktop browsers: Safari on iOS and Android's browsers may stop Web Audio in the background. Transcoded and HLS streams get fades but no transitions.
 - In Safari on the iPhone a back swipe leaves the page frozen for a few seconds; Emby's web client does it without the plugin too.
-- Tried on the web client of Emby 4.9.5.0 and 4.10.2.0 (and the 4.11 beta); other versions may rename the classes it relies on.
+- Tried on the web client of Emby 4.9.5.0, 4.10.2.0 and 4.10.3.0 (and the 4.11 beta); other versions may rename the classes it relies on.
 - Works in Emby's bundled web client (browsers, and apps that open the server's web page), not in Emby's native apps.
 - The blurred lyrics, page art and the flowing background use the GPU; very old graphics may stutter.
 - Some details use current CSS (`@starting-style`, `:has()`); older browsers show them without motion.

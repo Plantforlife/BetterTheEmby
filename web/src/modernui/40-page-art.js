@@ -21,8 +21,6 @@
     // layer never swaps its picture while it is still fading out.
     function setPageBg(url, kind) {
         if (plain) return;
-        // phones: no blurred art behind pages (two full-screen blurred layers cost every frame of a scroll)
-        if (isPhone()) url = null;
         var account = url && artworkAccount();
         if (url && !account) return;
         var want = url ? kind + '|' + url : null;
@@ -167,7 +165,6 @@
         if (r.path.indexOf('item') === 0 && r.params.id) { updateItemPage(view, r, account); return; }
         ++itemToken;
         root.classList.remove('mui-videoitem', 'mui-haslogo-page');
-        if (isPhone()) { setPageBg(null); return; }
         // the search page comes back with the art of its first match
         var saved = savedPageArt(view, account);
         if (r.path === 'search' && saved) { setPageBg(saved, 'lib'); return; }
@@ -199,7 +196,7 @@
     // (pinnedCard: the card under the pointer whose art is showing)
     var hoverCard = null, hoverTimer = 0, pinnedCard = null;
     function onPointerOver(e) {
-        if (e.pointerType !== 'mouse' || !artPage || isPhone()) return;
+        if (e.pointerType !== 'mouse' || !artPage) return;
         var account = artworkAccount();
         if (!account || !artPage) return;
         var card = e.target && e.target.closest ? e.target.closest('.card') : null;
@@ -268,9 +265,6 @@
         }
         detailItem(view, r.params.id).then(function (item) {
             if (artworkAccount() !== account || token !== itemToken) return;
-            // Scope the phone album header by item type, independently of Album Tint or available artwork.
-            if (view) view.classList.toggle('mui-albumpage', item.Type === 'MusicAlbum');
-            if (view && isPhone()) phoneDetail(view, item);
             if (item.Type === 'MusicArtist') { clear(); artistPage(view, item, token); return; }
             if (!VIDEO_TYPES[item.Type]) { clear(); return; }
             var bd = backdropOf(item), logo = logoOf(item);

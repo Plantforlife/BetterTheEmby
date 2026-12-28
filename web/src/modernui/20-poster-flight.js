@@ -33,8 +33,6 @@
         if (act && card.contains(act) && act.getAttribute('data-action') !== 'link') return; // play, menu...
         var it = cardItem(card);
         if (!it) return;
-        // phones: what the card knew draws the detail page before Emby's data arrives (pdBefore)
-        if (isPhone()) { phoneTap = { id: String(it.Id), item: it, at: Date.now() }; return; }
         var media = mediaOf(card), src = pictureOf(media);
         if (!src) return;
         var r = media.getBoundingClientRect();
@@ -54,9 +52,6 @@
     function onViewBeforeHide(e) {
         var view = e.target;
         if (!view || !view.classList) return;
-        // phones: where the page was left, for when it comes back (see "the document scrolls")
-        if (docScroll && view.classList.contains('page')) docSave(pageFrame(view));
-        if (isPhone()) phoneLeave(view);
         if (view.__muiRelease) view.__muiRelease(true);
         if (view.__muiCancelTabEnter) view.__muiCancelTabEnter();
         stopTabSlide(view);
@@ -69,7 +64,7 @@
         if (flight) flight.end();
         var from = flyFrom, home = flyBack;
         flyFrom = flyBack = null;
-        if (isOsd || reduceMotion || document.hidden || isPhone()) return false;
+        if (isOsd || reduceMotion || document.hidden) return false;
         var fresh = function (x) { return x && Date.now() - x.at < 3000; };
         if (!back && fresh(from) && r.path === 'item' && r.params.id === from.id) return flyToDetail(view, from);
         if (back && fresh(home) && home.id) return flyToCard(view, home);
@@ -162,7 +157,7 @@
             if (!person && !pageReady(view, { path: 'item' })) return null;
             var box = view.querySelector('.detailImageContainer-main');
             if (!box) return null;
-            if (getComputedStyle(box).display === 'none') return 'off'; // phones show no poster there
+            if (getComputedStyle(box).display === 'none') return 'off'; // no poster there
             if (person && !box.querySelector('.cardImageContainer') && box.clientWidth && !placeholder) {
                 // Use Emby's own portrait geometry before the slow person query finishes. This is invisible
                 // beneath the flying copy, and is replaced by Emby's real card when metadata arrives.

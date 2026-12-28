@@ -1,4 +1,4 @@
-/* ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
+/* ---------- now-playing bar: a docked player ----------
    On the desktop the bar (.mui-bar, set by modernui.js) is a grid: the track on the left, the transport in the
    middle with the position slider under it between the elapsed time and the duration, and shuffle, repeat, volume
    and the queue on the right. The footer itself paints nothing; the bar is the surface. */

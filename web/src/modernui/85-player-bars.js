@@ -1,4 +1,4 @@
-    // ---------- now-playing bar: a docked player on the desktop, a floating mini player on phones ----------
+    // ---------- now-playing bar: a docked player ----------
     // Emby lays the bar out as one row, with the position slider pinned along its top edge and only the elapsed time
     // shown. The stylesheet turns it into a grid with the slider under the transport; here the elapsed time moves out
     // of the transport group to sit before the slider, and a duration of our own follows it. Nothing else moves: the

@@ -181,10 +181,6 @@
                         <div><h2 data-i18n="lab">实验性功能</h2><p data-i18n="labDesc">还在开发中，新安装时默认关闭；可能不完整，打开后遇到问题可以随时关掉</p></div>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label><input is="emby-checkbox" type="checkbox" data-key="EnablePhoneLayout" /><span data-i18n="phoneLayout">手机布局</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
-                        <div class="fieldDescription checkboxFieldDescription" data-i18n="phoneLayoutDesc">打开后手机换成插件的手机界面（仿 Emby iOS App，还在完善）。关闭时手机显示 Emby 原版页面，只保留外部播放器、其他播放器按钮和拼音搜索这些功能。</div>
-                    </div>
-                    <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" data-key="EnableSeriesTab" /><span data-i18n="seriesTab">「系列」标签</span><span class="bte-badge" data-i18n="inDev">开发中</span></label>
                         <div class="fieldDescription checkboxFieldDescription" data-i18n="seriesTabDesc">视频库里按 Emby 合集列出系列作品。</div>
                     </div>
@@ -200,7 +196,7 @@
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" data-key="NetEaseRotateAddress" /><span data-i18n="rotateAddress">轮换来源地址</span></label>
-                        <div class="fieldDescription checkboxFieldDescription" data-i18n="rotateAddressDesc">每次查询在 X-Real-IP 里换一个国内地址，绕开网易云按地址的限流。这是网易云没有提供的做法，接口可能随时变化，请自行权衡后开启。</div>
+                        <div class="fieldDescription checkboxFieldDescription" data-i18n="rotateAddressDesc">每次查询在 X-Real-IP 里换一个国内地址，绕开网易云按地址的限流；换到的地址被当成境外时，会改用服务器自己的地址再查一次。这是网易云没有提供的做法，接口可能随时变化，请自行权衡后开启。</div>
                     </div>
                     <div class="inputContainer">
                         <input is="emby-input" type="password" id="netEaseCookie" autocomplete="off" label="网易云 Cookie（可选）" data-i18n-label="netEaseCookie" />

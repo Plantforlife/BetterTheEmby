@@ -75,8 +75,6 @@
     // where a banner belongs right now: the home tab of the home page, or a library's suggestions tab.
     // Returns null for other pages, or { pending: true } while Emby is still filling in the sections.
     function spotlightTarget() {
-        // Phones open straight onto My Media: no banner. The home's blurred art still comes from the library's picks.
-        if (isPhone()) return null;
         var r = routeInfo(), parentId = null, home = r.path === 'home' || r.path === 'home.html';
         if (!home) {
             if (!/^(videos|tv|movies)$/.test(r.path) || !r.params.parentId || r.params.tab !== 'suggestions') return null;
@@ -182,11 +180,7 @@
                 logo.alt = it.Name;
                 logo.decoding = 'async';
                 logo.hidden = true;
-                logo.onload = function revealLogo() {
-                    if (swipeMotion && swipeMotion.playState === 'running') {
-                        swipeMotion.finished.then(revealLogo, revealLogo);
-                        return;
-                    }
+                logo.onload = function () {
                     logo.hidden = false;
                     title.hidden = true;
                 };
@@ -258,7 +252,7 @@
         infos.forEach(function (x) { host.appendChild(x); });
         if (items.length > 1) { host.appendChild(dots); host.appendChild(prev); host.appendChild(next); }
 
-        var index = -1, timer = 0, active = false, hovering = false, swipeMotion, nextSlide;
+        var index = -1, timer = 0, active = false, hovering = false;
         function art(i) {
             var img = slides[i].firstChild;
             if (!img.getAttribute('src')) {
@@ -272,17 +266,11 @@
             if (!currentAccount()) return;
             var n = items.length;
             i = ((i % n) + n) % n;
-            if (swipeMotion && swipeMotion.playState === 'running') {
-                nextSlide = { index: i, direction: manual };
-                art(i);
-                return;
-            }
             if (i === index) return;
             var old = index;
             index = i;
             art(i);
             if (n > 1) art((i + 1) % n);
-            if (n > 2 && isPhone()) art((i + n - 1) % n);
             slides.forEach(function (s, k) { s.classList.toggle('is-active', k === i); });
             infos.forEach(function (x, k) { x.classList.toggle('is-active', k === i); });
             dotEls.forEach(function (d, k) {
@@ -294,24 +282,6 @@
             img.style.animation = 'none';
             img.offsetWidth;
             img.style.animation = '';
-            if (isPhone() && old >= 0 && !reduceMotion && host.animate) {
-                var direction = manual || 1;
-                var dx = host.clientWidth * (direction < 0 ? -1 : 1);
-                var options = { duration: 360, easing: EASE };
-                [slides[i], infos[i], slides[old], infos[old]].forEach(function (node) {
-                    var incoming = node === slides[i] || node === infos[i];
-                    var motion = node.animate([
-                        { transform: 'translateX(' + (incoming ? dx : 0) + 'px)', opacity: 1, visibility: 'visible' },
-                        { transform: 'translateX(' + (incoming ? 0 : -dx) + 'px)', opacity: 1, visibility: 'visible' }
-                    ], options);
-                    if (node === slides[i]) swipeMotion = motion;
-                });
-                swipeMotion.finished.then(function () {
-                    var queued = nextSlide;
-                    nextSlide = null;
-                    if (queued && active && host.isConnected) go(queued.index, queued.direction);
-                }, function () {});
-            }
             spotArt(host, items[i], account);
             if (old >= 0 || manual) schedule();
         }
@@ -364,7 +334,7 @@
             if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.4) {
                 skipClick = Date.now() + 300;
                 var step = dx < 0 ? 1 : -1;
-                go((nextSlide ? nextSlide.index : index) + step, step);
+                go(index + step, step);
             }
         });
 

@@ -8,7 +8,7 @@
     <!-- The public version: what a release (-p:BteRelease=true) is built as. Every other build, the ones deployed while
          working, takes its first three numbers and 1000 + the commit count as the fourth (BteVersion below), so no
          commit is needed to change the number, and a deployed build never has the number of a release. -->
-    <Version>1.0.4.2</Version>
+    <Version>1.0.5</Version>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- Emby reference assemblies copied from the server's /system folder -->

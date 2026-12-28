@@ -424,16 +424,6 @@
     }
     // Native home rows use the same titles as folder tabs. Their heading links identify the library;
     // album artists and albums in other libraries can share a name, so neither names nor artists scope this.
-    // phone rows show the library's own name, as Emby's iOS app does: Emby prefixes it with "最新" / "Latest" (the
-    // stylesheet puts 更多 at the end of the heading)
-    function shortRowTitles(scope) {
-        if (!isPhone() || !scope.querySelectorAll) return;
-        Array.prototype.forEach.call(scope.querySelectorAll('.sectionTitleTextButton .sectionTitle'), function (title) {
-            var text = title.textContent, short = text.replace(/^(最新|Latest)\s*/i, '');
-            if (short && short !== text) title.textContent = short;
-        });
-    }
-
     function homeAlbumTitles(scope) {
         var path = routeInfo().path;
         if (!scope || (path !== 'home' && path !== 'home.html') || !FOLDER_TABS.some(function (c) { return !!c.strip; })) return;

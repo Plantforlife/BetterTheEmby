@@ -50,7 +50,7 @@ namespace BetterTheEmby
 
         /// <summary>Emby versions the plugin has been tried on; on another one it still runs, with a warning in the log
         /// and on its settings page (the web client's structure may differ).</summary>
-        public static readonly string[] TestedEmbyVersions = { "4.9.5.0", "4.10.2.0" };
+        public static readonly string[] TestedEmbyVersions = { "4.9.5.0", "4.10.2.0", "4.10.3.0" };
 
         private readonly IServerApplicationHost _host;
 
@@ -76,6 +76,11 @@ namespace BetterTheEmby
             {
                 Inject();
             }
+            catch (UnauthorizedAccessException ex)
+            {
+                // Emby's Docker image runs the server as an ordinary user unless told otherwise
+                _logger.Error("the web client is unchanged: the user Emby runs as may not write to {0} ({1}). With Docker, set UID=0 and GID=0, or give that folder to the user; see Installation in the README", WebDir, ex.Message);
+            }
             catch (Exception ex)
             {
                 _logger.ErrorException("injecting the web assets failed", ex);
@@ -96,12 +101,6 @@ namespace BetterTheEmby
             }
 
             var tags = new StringBuilder();
-            // with the phone layout, a web app added to the iOS home screen runs full screen, under the status bar
-            // (Emby's header already keeps clear of the notch)
-            if (Plugin.Instance?.Configuration?.EnablePhoneLayout ?? false)
-            {
-                tags.Append("    <meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">" + Marker + "\n");
-            }
             var settings = SettingsScript();
             WriteIfChanged(Path.Combine(WebDir, SettingsFile), settings);
             tags.Append("    <script src=\"" + SettingsFile + "?v=" + Version(settings) + "\" defer></script>" + Marker + "\n");
@@ -188,7 +187,6 @@ namespace BetterTheEmby
                 audioFades = c.EnableAudioFades,
                 crossfadeSeconds = c.CrossfadeSeconds,
                 transitionMode = c.TransitionMode ?? "auto",
-                phoneLayout = c.EnablePhoneLayout,
                 simplifyTabs = c.SimplifyLibraryTabs,
                 seriesTab = c.EnableSeriesTab,
                 shortVersionNames = c.EnableShortVersionNames,

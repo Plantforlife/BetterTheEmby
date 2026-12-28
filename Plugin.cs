@@ -38,9 +38,6 @@ namespace BetterTheEmby
         /// crossfade, gapless or off (needs <see cref="EnableAudioFades"/>).</summary>
         public string TransitionMode { get; set; } = "auto";
 
-        /// <summary>Phones: the plugin's phone layout. Off: a phone keeps Emby's own pages, with only the plugin's functions.</summary>
-        public bool EnablePhoneLayout { get; set; } = false;
-
         /// <summary>Caches the web client's files in the browser (HTTPS only), so pages open faster.</summary>
         public bool EnableWebCache { get; set; } = true;
 
@@ -107,7 +104,8 @@ namespace BetterTheEmby
         /// <summary>
         /// Sends a different mainland client address (X-Real-IP / X-Forwarded-For) with every lookup. NetEase counts
         /// lookups by that address, so this gets past its limit; it is a workaround NetEase does not offer, so it is
-        /// off unless turned on.
+        /// off unless turned on. Some of the addresses are taken for ones abroad; those lookups are made again
+        /// under the server's own address.
         /// </summary>
         public bool NetEaseRotateAddress { get; set; }
     }
@@ -126,7 +124,7 @@ namespace BetterTheEmby
 
         public override string Name => "BetterTheEmby";
 
-        public override string Description => "A modernized Emby web client: Apple-TV-style home and detail pages, Apple-Music-style album colours and lyrics, motion, simpler library tabs (series, artists, folder tabs), title and pinyin search, a phone layout, NetEase Cloud Music and Apple Music metadata, and a web client cache.";
+        public override string Description => "A modernized Emby web client: Apple-TV-style home and detail pages, Apple-Music-style album colours and lyrics, motion, simpler library tabs (series, folder tabs), title and pinyin search, NetEase Cloud Music and Apple Music metadata, and a web client cache.";
 
         public override Guid Id => PluginId;
 

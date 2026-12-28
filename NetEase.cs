@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
@@ -77,6 +78,11 @@ namespace BetterTheEmby.NetEase
         public bool nolyric { get; set; }
         public bool uncollected { get; set; }
     }
+    /// <summary>NetEase did not answer a lookup (a refusal, an error, or the pause after one): not the same as "nothing found".</summary>
+    public class NetEaseUnavailableException : Exception
+    {
+        public NetEaseUnavailableException(string message) : base(message) { }
+    }
     public class NeIntroSection { public string ti { get; set; } public string txt { get; set; } }
     public class NeIntro : NeResponse { public string briefDesc { get; set; } public NeIntroSection[] introduction { get; set; } }
 
@@ -86,7 +92,7 @@ namespace BetterTheEmby.NetEase
     /// that stand for several artists ("A & B") are left alone.
     ///
     /// It uses the plain web endpoints (api/...), which need no login. NetEase limits how often one client asks
-    /// (see AnyAddress and the NetEaseSpacingMs / NetEaseRotateAddress settings). If it refuses anyway and the plugin settings hold a signed-in cookie, the same lookup goes
+    /// (see AnyAddress, EncryptedAnswer and the NetEaseSpacingMs / NetEaseRotateAddress settings). If it refuses anyway and the plugin settings hold a signed-in cookie, the same lookup goes
     /// to the encrypted endpoints the web player itself calls (weapi/...), which have a limit of their own.
     /// </summary>
     public class NetEaseClient
@@ -206,25 +212,52 @@ namespace BetterTheEmby.NetEase
             }
         }
 
+        // Not one of NetEase's own codes. To an address it takes to be outside mainland China it answers a search with
+        // code 200 and "result" as one encrypted string (hex, whole AES blocks) instead of an object. The addresses
+        // AnyAddress makes up are not all mainland ones, so with NetEaseRotateAddress on some lookups got this.
+        public const int EncryptedAnswer = -1;
+
+        /// <summary>One answer of NetEase's; an encrypted one comes back empty, with the code <see cref="EncryptedAnswer"/>.</summary>
+        public static T ReadAnswer<T>(string json) where T : NeResponse, new()
+        {
+            using (var doc = JsonDocument.Parse(json))
+            {
+                if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.String)
+                    return new T { code = EncryptedAnswer, message = "encrypted answer" };
+            }
+            return JsonSerializer.Deserialize<T>(json, JsonOptions);
+        }
+
         private static bool Refused(NeResponse value) => value == null || (value.code != 0 && value.code != 200);
 
+        // The answer, or null when NetEase gave none: for the metadata providers, which then leave the item as it is.
+        private async Task<T> Get<T>(string path, string weapiPath, Dictionary<string, string> body, CancellationToken cancellationToken) where T : NeResponse, new()
+        {
+            try { return await Ask<T>(path, weapiPath, body, cancellationToken).ConfigureAwait(false); }
+            catch (NetEaseUnavailableException) { return null; }
+        }
+
         // path: the plain endpoint, tried first; weapiPath and body: the same lookup on the encrypted endpoint,
-        // tried with the signed-in cookie (if one is set) when the plain one refuses
-        private async Task<T> Get<T>(string path, string weapiPath, Dictionary<string, string> body, CancellationToken cancellationToken) where T : NeResponse
+        // tried with the signed-in cookie (if one is set) when the plain one refuses. Throws NetEaseUnavailableException
+        // when NetEase does not answer, so that a caller can tell that from an answer with nothing in it.
+        private async Task<T> Ask<T>(string path, string weapiPath, Dictionary<string, string> body, CancellationToken cancellationToken) where T : NeResponse, new()
         {
             var url = Base + path;
-            if (Cache.TryGetValue(url, out var hit) && DateTime.UtcNow - hit.Key < TimeSpan.FromHours(6)) return hit.Value as T;
-            if (DateTime.UtcNow < _refusedUntil) return null;
+            if (Cache.TryGetValue(url, out var hit) && DateTime.UtcNow - hit.Key < TimeSpan.FromHours(6) && hit.Value is T kept) return kept;
+            if (DateTime.UtcNow < _refusedUntil) throw new NetEaseUnavailableException("paused after a refusal");
             await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                if (DateTime.UtcNow < _refusedUntil) return null;
-                var value = await Send<T>(url, null, null, null, cancellationToken).ConfigureAwait(false);
+                if (DateTime.UtcNow < _refusedUntil) throw new NetEaseUnavailableException("paused after a refusal");
+                var rotate = Plugin.Instance?.Configuration?.NetEaseRotateAddress == true;
+                var value = await Send<T>(url, null, null, null, rotate, cancellationToken).ConfigureAwait(false);
+                // the made-up address was taken for one abroad: the same lookup under the server's own address
+                if (rotate && value?.code == EncryptedAnswer) value = await Send<T>(url, null, null, null, false, cancellationToken).ConfigureAwait(false);
                 var cookie = SessionCookie();
                 if (Refused(value) && cookie != null)
                 {
                     var plainCode = value?.code;
-                    value = await Send<T>(url, weapiPath, body, cookie, cancellationToken).ConfigureAwait(false);
+                    value = await Send<T>(url, weapiPath, body, cookie, rotate, cancellationToken).ConfigureAwait(false);
                     if (value != null && (value.code == 301 || value.code == 50000005))
                     {
                         // signed out (expired, or logged out in the browser): no more tries with it until a new one is saved
@@ -238,12 +271,16 @@ namespace BetterTheEmby.NetEase
                 {
                     _refusedUntil = DateTime.UtcNow + CoolDown;
                     _logger.Warn("NetEase refused {0} ({1} {2}); pausing NetEase lookups for {3} minutes", path, value?.code, value?.message, CoolDown.TotalMinutes);
-                    return null;
+                    throw new NetEaseUnavailableException("refused");
                 }
                 Cache[url] = new KeyValuePair<DateTime, object>(DateTime.UtcNow, value);
                 return value;
             }
-            catch (OperationCanceledException)
+            catch (NetEaseUnavailableException)
+            {
+                throw;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
@@ -251,7 +288,7 @@ namespace BetterTheEmby.NetEase
             {
                 _lastRequest = DateTime.UtcNow;
                 _logger.Warn("NetEase: {0} failed: {1}", path, ex.Message);
-                return null;
+                throw new NetEaseUnavailableException(ex.Message);
             }
             finally
             {
@@ -260,12 +297,12 @@ namespace BetterTheEmby.NetEase
         }
 
         // one request, spaced from the last; inside the gate
-        private async Task<T> Send<T>(string url, string weapiPath, Dictionary<string, string> body, string cookie, CancellationToken cancellationToken) where T : NeResponse
+        private async Task<T> Send<T>(string url, string weapiPath, Dictionary<string, string> body, string cookie, bool rotate, CancellationToken cancellationToken) where T : NeResponse, new()
         {
             var wait = Spacing - (DateTime.UtcNow - _lastRequest);
             if (wait > TimeSpan.Zero) await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
             var options = Options(url, cancellationToken);
-            if (Plugin.Instance?.Configuration?.NetEaseRotateAddress == true)
+            if (rotate)
             {
                 var address = AnyAddress();
                 options.RequestHeaders["X-Real-IP"] = address;
@@ -285,7 +322,8 @@ namespace BetterTheEmby.NetEase
                 : await _http.GetResponse(options).ConfigureAwait(false))
             {
                 _lastRequest = DateTime.UtcNow;
-                return await JsonSerializer.DeserializeAsync<T>(response.Content, JsonOptions, cancellationToken).ConfigureAwait(false);
+                using (var reader = new StreamReader(response.Content, Encoding.UTF8))
+                    return ReadAnswer<T>(await reader.ReadToEndAsync().ConfigureAwait(false));
             }
         }
 
@@ -323,32 +361,36 @@ namespace BetterTheEmby.NetEase
             return (await Get<NeAlbumDetail>("api/album/" + Uri.EscapeDataString(id), "v1/album/" + Uri.EscapeDataString(id), new Dictionary<string, string>(), cancellationToken).ConfigureAwait(false))?.album;
         }
 
+        // songs and their lyrics are asked with Ask: LyricsService has to know "no answer" from "no such song"
         public async Task<NeSong[]> SearchSongs(string query, CancellationToken cancellationToken)
         {
-            var found = await Get<NeSongSearch>("api/search/get/web?type=1&limit=10&s=" + Uri.EscapeDataString(query), "search/get", Search(query, "1"), cancellationToken).ConfigureAwait(false);
+            var found = await Ask<NeSongSearch>("api/search/get/web?type=1&limit=10&s=" + Uri.EscapeDataString(query), "search/get", Search(query, "1"), cancellationToken).ConfigureAwait(false);
             return found?.result?.songs ?? new NeSong[0];
         }
 
         public Task<NeLyric> GetLyric(long id, CancellationToken cancellationToken)
         {
-            return Get<NeLyric>("api/song/lyric?id=" + Id(id) + "&lv=1&tv=1", "song/lyric",
+            return Ask<NeLyric>("api/song/lyric?id=" + Id(id) + "&lv=1&tv=1", "song/lyric",
                 new Dictionary<string, string> { ["id"] = Id(id), ["lv"] = "-1", ["tv"] = "-1" }, cancellationToken);
         }
 
-        /// <summary>The song with exactly this title by one of these artists (and about this long, when known).</summary>
-        public async Task<NeSong> FindSong(string title, string[] artists, long durationMs, CancellationToken cancellationToken)
+        /// <summary>The songs with exactly this title by one of these artists (and about this long, when known), best first.
+        /// The search by title alone is only made when the one with the artist found nothing, or with <paramref name="thorough"/>.</summary>
+        public async Task<List<NeSong>> FindSongs(string title, string[] artists, long durationMs, bool thorough, CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(title)) return null;
+            var hits = new List<NeSong>();
+            if (string.IsNullOrWhiteSpace(title)) return hits;
             var queries = new List<string>();
             var lead = (artists ?? new string[0]).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a));
             if (lead != null) queries.Add(title.Trim() + " " + SeveralArtists.Split(lead)[0].Trim());
             queries.Add(title.Trim());
             foreach (var query in queries.Distinct())
             {
-                var hit = PickSong(title, artists, durationMs, await SearchSongs(query, cancellationToken).ConfigureAwait(false));
-                if (hit != null) return hit;
+                foreach (var hit in PickSongs(title, artists, durationMs, await SearchSongs(query, cancellationToken).ConfigureAwait(false)))
+                    if (hits.All(h => h.id != hit.id)) hits.Add(hit);
+                if (hits.Count > 0 && !thorough) break;
             }
-            return null;
+            return hits;
         }
 
         /// <summary>The lyrics of a song as one LRC text: the original lines, each translated line after the line it
@@ -363,7 +405,7 @@ namespace BetterTheEmby.NetEase
 
         // the same title (a bracketed remark such as "(Live)" must match too), an artist in common when both name
         // some, and no more than 3 s apart when the length is known
-        public static NeSong PickSong(string title, string[] artists, long durationMs, IEnumerable<NeSong> found)
+        public static IEnumerable<NeSong> PickSongs(string title, string[] artists, long durationMs, IEnumerable<NeSong> found)
         {
             var want = Norm(title);
             var ours = new HashSet<string>((artists ?? new string[0]).SelectMany(a => SeveralArtists.Split(a ?? string.Empty)).Select(Norm).Where(n => n.Length > 0));
@@ -373,9 +415,8 @@ namespace BetterTheEmby.NetEase
                 var theirs = (song.artists ?? new NeArtist[0]).SelectMany(NamesOf).Select(Norm).Where(n => n.Length > 0).ToList();
                 if (ours.Count > 0 && theirs.Count > 0 && !theirs.Any(ours.Contains)) continue;
                 if (durationMs > 0 && song.duration > 0 && Math.Abs(song.duration - durationMs) > 3000) continue;
-                return song;
+                yield return song;
             }
-            return null;
         }
 
         /// <summary>The artist with this NetEase id, or the one whose name matches exactly.</summary>

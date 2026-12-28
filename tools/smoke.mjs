@@ -49,7 +49,7 @@ try {
 
     const pick = await page.evaluate(async () => {
         const u = ApiClient.getCurrentUserId(), q = o => ApiClient.getItems(u, Object.assign({ Recursive: true, Limit: 1, SortBy: 'Random' }, o)).then(r => r.Items[0]);
-        return { movie: await q({ IncludeItemTypes: 'Movie' }), album: await q({ IncludeItemTypes: 'MusicAlbum' }), song: await q({ IncludeItemTypes: 'Audio' }) };
+        return { movie: await q({ IncludeItemTypes: 'Movie', ImageTypes: 'Backdrop' }), album: await q({ IncludeItemTypes: 'MusicAlbum' }), song: await q({ IncludeItemTypes: 'Audio' }) };
     });
     if (pick.movie) { await show(pick.movie); await settle(4000); check('film page', await page.evaluate(() => !!document.querySelector('.view:not(.hide) .mui-hero, .view:not(.hide) .detailPagePrimaryContainer')), pick.movie.Name); }
     if (pick.album) { await show(pick.album); await settle(4000); check('album page', true, pick.album.Name); }

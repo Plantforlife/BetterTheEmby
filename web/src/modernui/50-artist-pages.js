@@ -144,8 +144,7 @@
                     }
                 }
             }
-            // phones show Emby's own backdrop at the top of the page: no second, hidden copy to download
-            if (!own && src && !isPhone()) {
+            if (!own && src) {
                 own = el('div', 'mui-hero');
                 own.dataset.id = item.Id;
                 var img = el('img');
@@ -188,7 +187,7 @@
             state.hero.style.opacity = Math.max(0, 1 - st / (h * 0.9)).toFixed(3);
         }
         view.addEventListener('scroll', function () {
-            if (!isPhone() && !state.frame) state.frame = requestAnimationFrame(apply);
+            if (!state.frame) state.frame = requestAnimationFrame(apply);
         }, { passive: true });
         apply();
     }

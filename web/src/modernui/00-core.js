@@ -3,7 +3,7 @@
  * cards that rise in, lean toward the pointer and fly to the detail page and back, images that fade in, spotlight
  * banners on the home page and the library suggestions, art behind library pages and video details, and
  * play/pause feedback in the video player; also the library tabs (series, artists, folder tabs), title and pinyin
- * search, the pinyin A-Z index and the phone layout. Styles live in modernui.css; both are injected by the
+ * search and the pinyin A-Z index. Phones keep Emby's own pages (startPlain). Styles live in modernui.css; both are injected by the
  * BetterTheEmby server plugin, whose settings arrive as window.BetterTheEmbySettings. Kill switch for one browser:
  * ModernUI.disable() / ModernUI.enable() (localStorage 'modernui.disabled').
  */
@@ -14,7 +14,7 @@
     var DISABLED_KEY = 'modernui.disabled';
     // the plugin's settings (its settings page); everything is on when they are missing
     var SETTINGS = Object.assign({
-        modernUI: true, phoneLayout: false, simplifyTabs: true, seriesTab: false, folderTabs: '',
+        modernUI: true, simplifyTabs: true, seriesTab: false, folderTabs: '',
         smartSearch: true, pinyinSearch: true, pinyinIndex: true, shortVersionNames: true,
         externalPlayer: false, externalPlayerPackage: 'xyz.mpv.rex', externalPlayerMenu: false
     }, window.BetterTheEmbySettings || {});
@@ -28,12 +28,8 @@
     var LIBRARY_PATHS = /^(tv|movies|music|videos|list|livetv|collections|homevideos|musicvideos|photos|books)$/;
     var root = document.documentElement;
     var reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    // Phones get calmer motion: one short fade per page, no flying posters, nothing coming in piece by piece
-    // (on a small screen those overlap into a jumble).
-    var phoneQuery = window.matchMedia ? matchMedia('(max-width: 40em)') : null;
-    function isPhone() { return SETTINGS.phoneLayout !== false && !!(phoneQuery && phoneQuery.matches); }
-    // a phone, held either way (iOS gives the screen's size upright, other systems as it is held)
-    function phoneScreen() { return !!(phoneQuery && phoneQuery.matches) || Math.min(screen.width || 1e4, screen.height || 1e4) < 600; }
+    // a phone, held either way (iOS gives the screen's size upright, other systems as it is held): it keeps Emby's pages
+    function phoneScreen() { return !!(window.matchMedia && matchMedia('(max-width: 40em)').matches) || Math.min(screen.width || 1e4, screen.height || 1e4) < 600; }
     var finePointer = !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
 
     function isDisabled() {
@@ -189,9 +185,6 @@
         hooked = true;
         patchPersonCredits();
         patchLibraryTabs();
-        if (SETTINGS.phoneLayout !== false && window.Emby && typeof Emby.importModule === 'function') {
-            patchScroller().then(function (ok) { docReady = !!ok; syncDocScroll(); }, function (e) { console.warn('[ModernUI] scroller', e); });
-        }
         window.require(['playbackManager', 'events'], function (p, ev) {
             pm = p && p.default ? p.default : p;
             events = ev && ev.default ? ev.default : ev;

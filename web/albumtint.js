@@ -37,10 +37,7 @@
         // the theme's flat background sits under our layer; header/footer/drawer get see-through tints
         'html.albumtint-page .backgroundContainer{background:transparent!important}',
         // Hide inherited artist art as soon as the album is known, including while its palette is loading.
-        // Phone layout makes native backdrop children explicitly visible for Safari's bar handling. Hide the
-        // drawing descendants as well, so that rule cannot reveal artist artwork over an album palette.
         'html.albumtint-music .backdropContainer,html.albumtint-music .backdropContainer *{visibility:hidden!important}',
-        '@media(max-width:40em){html.mui.mui-phonelayout.albumtint-page{background-color:var(--albumtint-base,var(--mui-page))!important}}',
         'html.albumtint-page body{background:transparent}',
         'html.albumtint-page .skinHeader-withBackground,html.albumtint-page .skinHeader-blurred{background:transparent!important}',
         'html.albumtint-page .mainDrawer.drawer-docked{background:rgba(0,0,0,.18)!important}',
@@ -85,6 +82,12 @@
         // above center, like mature players), then the list
         // follows it. Room below the last line lets the ending lines reach the middle too.
         'html.albumtint-osd .osdLyricsItemsContainer{padding-bottom:50vh!important}',
+        // where the lyrics are from: in that room, right under the last line
+        '.albumtint-lsource{position:relative;z-index:1;margin-top:calc(-50vh + 28px);padding-inline:14px;font-size:14px;line-height:20px;color:rgba(255,255,255,.45)}',
+        '.albumtint-lsource[hidden]{display:none}',
+        '.albumtint-lsource button{margin:0 0 0 12px;padding:4px 0;border:0;background:none;color:rgba(255,255,255,.75);font:inherit;cursor:pointer}',
+        '.albumtint-lsource button:is(:hover,:focus-visible):not(:disabled){color:#fff;text-decoration:underline;text-underline-offset:3px}',
+        '.albumtint-lsource button:disabled{color:rgba(255,255,255,.45);cursor:default}',
         'html.albumtint-osd .lyricsItem{font-size:225%;font-weight:700;line-height:1.22;margin:.12em 0}',
         'html.albumtint-osd .lyricsItem .listItemBodyText{overflow:visible!important;color:rgba(255,255,255,.34);' +
             'filter:blur(calc(var(--albumtint-d,3) * var(--albumtint-d,3) * .32px));transform-origin:var(--lyrics-transform-origin);' +
@@ -486,8 +489,9 @@
             var box = document.querySelector(c[0]);
             if (box) decorateCover(box, box.querySelector(c[1]));
         });
+        ownLyricsCheck();
         var list = document.querySelector('.view-videoosd-videoosd:not(.hide) .osdLyricsItemsContainer');
-        if (list) { pluginLyrics(list); enhanceLyrics(list); }
+        if (list) enhanceLyrics(list);
         rememberCovers();
     }
 
@@ -509,7 +513,8 @@
         var key = (a.serverId() || '') + '|' + a.getCurrentUserId() + '|' + id;
         if (!pluginLyricsCache[key]) {
             pluginLyricsCache[key] = a.getJSON(a.getUrl('BetterTheEmby/Lyrics/' + id)).then(function (r) {
-                return r && r.Lines && r.Lines.length ? r.Lines : null;
+                if (r && r.Unavailable) delete pluginLyricsCache[key]; // NetEase did not answer: ask again next time
+                return r && r.Lines && r.Lines.length ? r : null;
             }, function () { delete pluginLyricsCache[key]; return null; });
         }
         return pluginLyricsCache[key];
@@ -525,19 +530,20 @@
         list.fetchData = function () {
             return Promise.resolve(fetch.apply(this, arguments)).then(function (res) {
                 var items = res && res.Items;
-                if (!noEmbyLyrics(items)) return res;
+                if (!noEmbyLyrics(items)) { lyricsSource(list, null); return res; }
                 // Emby names its lines after the song (id_lyrics_n); with none, the song playing now
                 var m = items && items[0] && /^(.+)_lyrics_\d+$/.exec(items[0].Id || ''), cur = playingAudioItem();
                 var id = m ? m[1] : cur && cur.Id, a = api();
-                return pluginLyricsFor(id).then(function (lines) {
-                    if (!lines) return res;
+                return pluginLyricsFor(id).then(function (own) {
+                    lyricsSource(list, own && own.Source === 'netease' ? id : null);
+                    if (!own) return res;
                     var serverId = (items && items[0] && items[0].ServerId) || (a && a.serverId());
-                    var own = lines.map(function (l, i) {
+                    var lines = own.Lines.map(function (l, i) {
                         var ev = { Id: id + '_lyrics_' + i, Type: 'LyricsLine', ServerId: serverId, Text: l.Text };
                         if (l.StartPositionTicks != null) ev.StartPositionTicks = l.StartPositionTicks;
                         return ev;
                     });
-                    return { TotalRecordCount: own.length, Items: own };
+                    return { TotalRecordCount: lines.length, Items: lines };
                 });
             });
         };
@@ -549,12 +555,81 @@
         }
     }
 
+    // Under the last line of lyrics that came from NetEase: where they are from, and a button for other ones when they
+    // belong to another recording (LyricsService: the next song on NetEase that fits as well).
+    function zh() { return /^zh/i.test(document.documentElement.getAttribute('lang') || navigator.language || ''); }
+    function lyricsSource(list, id) {
+        var box = list.__albumtintSource;
+        if (!box) {
+            if (!id || !list.parentNode) return;
+            box = list.__albumtintSource = document.createElement('div');
+            box.className = 'albumtint-lsource';
+            box.appendChild(document.createElement('span')).textContent = zh() ? '歌词来自网易云音乐' : 'Lyrics from NetEase Cloud Music';
+            var button = box.appendChild(document.createElement('button'));
+            button.type = 'button';
+            button.addEventListener('click', function () { otherLyrics(list, box, button); });
+            list.parentNode.insertBefore(box, list.nextSibling);
+        }
+        box.hidden = !id;
+        box.__id = id;
+        box.lastChild.disabled = false;
+        box.lastChild.textContent = zh() ? '不对？换一份' : 'Wrong? Try others';
+    }
+    function otherLyrics(list, box, button) {
+        var a = api(), id = box.__id;
+        if (!a || !id || button.disabled) return;
+        button.disabled = true;
+        button.textContent = zh() ? '正在找…' : 'Looking…';
+        function say(text) {
+            if (box.__id !== id) return;
+            button.textContent = text;
+            setTimeout(function () { if (box.__id === id) lyricsSource(list, id); }, 4000);
+        }
+        a.ajax({ type: 'POST', url: a.getUrl('BetterTheEmby/Lyrics/' + id + '/Rematch'), dataType: 'json' }).then(function (r) {
+            if (r && r.Changed && r.Lines && r.Lines.length) {
+                pluginLyricsCache[(a.serverId() || '') + '|' + a.getCurrentUserId() + '|' + id] = Promise.resolve(r);
+                if (box.__id !== id) return;
+                if (typeof list.refreshItems === 'function') list.refreshItems();
+                else if (typeof list.notifyRefreshNeeded === 'function') list.notifyRefreshNeeded(true);
+            } else if (r && r.Unavailable) say(zh() ? '网易云没有回应，稍后再试' : 'NetEase did not answer, try later');
+            else say(zh() ? '没有找到别的版本' : 'No others found');
+        }, function () { say(zh() ? '没有成功，稍后再试' : 'That did not work, try later'); });
+    }
+
     // checked while a song plays and when the lyrics are opened, with or without the cover's colours (a song without
     // art gets no styling, but still its lyrics)
     function ownLyricsCheck() {
         if (!PLUGIN_LYRICS || isDisabled()) return;
-        var list = document.querySelector('.view-videoosd-videoosd:not(.hide) .osdLyricsItemsContainer');
-        if (list) pluginLyrics(list);
+        var view = document.querySelector('.view-videoosd-videoosd:not(.hide)'), list = view && view.querySelector('.osdLyricsItemsContainer');
+        if (!list) return;
+        pluginLyrics(list);
+        lyricsButton(view, view.querySelector('.btnLyrics'));
+    }
+    // Emby hides the player's lyrics button for a song it knows no lyrics of, and leaves the lyrics panel when such a
+    // song comes. With lyrics from the plugin the button comes back, and the panel too when it was the last one picked
+    // (Emby's own rule, videoosd.js: a panel is open, and its user setting says lyrics).
+    function lyricsButton(view, btn) {
+        var item = btn && btn.classList.contains('hide') ? playingAudioItem() : null;
+        if (!item) return;
+        if (btn.__albumtintHas === item.Id) { show(); return; } // hidden again for the same song
+        if (btn.__albumtintAsked === item.Id) return;
+        btn.__albumtintAsked = item.Id;
+        pluginLyricsFor(item.Id).then(function (own) {
+            var now = playingAudioItem();
+            if (!own || !btn.isConnected || !now || now.Id !== item.Id) return;
+            btn.__albumtintHas = item.Id;
+            if (btn.classList.contains('hide')) show();
+        });
+        function show() {
+            btn.classList.remove('hide');
+            if (!window.Emby || typeof Emby.importModule !== 'function') return;
+            Emby.importModule('./modules/common/usersettings/usersettings.js').then(function (m) {
+                m = m && m.default || m;
+                if (!m || typeof m.osdContentSection !== 'function' || btn.classList.contains('hide') || btn.classList.contains('toggleButton-active')) return;
+                if (view.querySelector('.osdContentSectionToggleButton.toggleButton-active') &&
+                    m.osdContentSection(item.SupportsResume ? 'audiobooks' : 'music') === 'lyrics') btn.click();
+            }, function () { });
+        }
     }
     function onLyricsToggle(e) {
         if (e.target && e.target.closest && e.target.closest('.btnLyrics')) { setTimeout(ownLyricsCheck, 300); setTimeout(ownLyricsCheck, 1200); }
@@ -1092,7 +1167,13 @@
         var r = routeInfo(), token = ++routeToken;
         var osd = /^(nowplaying|videoosd|queue)/.test(r.path) && !!playing;
         setOsd(osd);
-        if (osd) { setPage(playingUrl); flowCover(playingUrl); setupPhonePlayer(playing); return; }
+        if (osd) {
+            setPage(playingUrl);
+            flowCover(playingUrl);
+            // another song: a panel still on its way in or out belongs to the last one
+            if (osdItemId !== playing.Id) { osdItemId = playing.Id; cancelPanelMotion(); }
+            return;
+        }
         if (r.path.indexOf('item') === 0 && r.id) {
             getItem(r.id).then(function (item) {
                 if (token !== routeToken) return;
@@ -1119,7 +1200,7 @@
             if (token === tintToken) root.style.setProperty('--albumtint-playing', s.accent);
         }, function () { });
     }
-    var panelMotion, panelMotionFrame;
+    var panelMotion, panelMotionFrame, osdItemId = null;
     function cancelPanelMotion() {
         cancelAnimationFrame(panelMotionFrame);
         panelMotionFrame = 0;
@@ -1161,12 +1242,6 @@
                 if (depth < 4 && !child.classList.contains('sliderContainer')) collect(child, depth + 1);
             });
         })(controls, 0);
-        // On phones a panel replaces the big cover with the small one in the header row (and back): the art
-        // morphs between the two.
-        var cover = view && view.querySelector('.osdPosterContainer .card');
-        var thumb = bottom.querySelector('.albumtint-phone-identity img');
-        var coverBox = phone && cover && cover.offsetWidth ? cover.getBoundingClientRect() : null;
-        var thumbBox = phone && thumb && thumb.offsetWidth ? thumb.getBoundingClientRect() : null;
         var leaving = panelPose(panel);
         var previous = panelMotion, returning = previous && panelPose(previous.clone);
         var clone = panel && panel.cloneNode(true);
@@ -1177,11 +1252,9 @@
         }
         var scroll = panel && panel.querySelector('.lyricsScroller, .scrollFrameY');
         var scrollTop = scroll && scroll.scrollTop;
-        var motion = [], hidden = [], ghost = null, state = { cleanup: cleanup, clone: clone, panel: panel };
+        var motion = [], state = { cleanup: cleanup, clone: clone, panel: panel };
         function cleanup() {
             if (clone) clone.remove();
-            if (ghost) ghost.remove();
-            hidden.forEach(function (node) { node.style.visibility = ''; });
             bottom.classList.remove('albumtint-panel-moving');
             motion.forEach(function (animation) { animation.cancel(); });
             if (panelMotion === state) panelMotion = null;
@@ -1249,176 +1322,9 @@
                     motion.push(node.animate([{ transform: from, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], timing));
                 });
             }
-            // Phone: the art morphs between the big cover and the header thumbnail. The copy is drawn at the big
-            // size and scaled down, so it stays sharp; the real images are hidden while it travels.
-            if (phone && playingUrl) {
-                var nowCover = cover && cover.offsetWidth ? cover.getBoundingClientRect() : null;
-                var nowThumb = thumb && thumb.offsetWidth ? thumb.getBoundingClientRect() : null;
-                var opening = coverBox && nowThumb && !thumbBox, closing = thumbBox && nowCover && !coverBox;
-                if (opening || closing) {
-                    var big = opening ? coverBox : nowCover, small = opening ? nowThumb : thumbBox, s = small.width / big.width;
-                    var bigRadius = coverRadius(big.width), smallRadius = parseFloat(getComputedStyle(thumb).borderTopLeftRadius) || 8;
-                    var full = { transform: 'none', borderRadius: bigRadius + 'px' };
-                    var shrunk = { transform: 'translate(' + (small.left - big.left) + 'px,' + (small.top - big.top) + 'px) scale(' + s + ')',
-                        borderRadius: smallRadius / s + 'px' };
-                    ghost = document.createElement('div');
-                    ghost.className = 'albumtint-fly';
-                    place(ghost, big, bigRadius);
-                    setImages(ghost, [playingUrl]);
-                    ghost.style.transformOrigin = '0 0';
-                    document.body.appendChild(ghost);
-                    hidden = [opening ? thumb : cover];
-                    hidden[0].style.visibility = 'hidden';
-                    motion.push(ghost.animate(opening ? [full, shrunk] : [shrunk, full], timing));
-                    // the titles trade places too: the header line shows up once the art has passed over it, the
-                    // big title below the cover rises in as the art grows
-                    var title = opening ? thumb.nextElementSibling : view.querySelector('.videoOsdText');
-                    if (title) motion.push(title.animate([{ opacity: 0, transform: 'translateY(' + (opening ? 6 : 12) + 'px)' },
-                        { opacity: 0, offset: opening ? .4 : 0 }, { opacity: 1, transform: 'none' }], timing));
-                }
-            }
             Promise.allSettled(motion.map(function (animation) { return animation.finished; })).then(cleanup);
         });
     }, true);
-
-    function setupPhonePlayer(item) {
-        var bottom = document.querySelector('.view-videoosd-videoosd:not(.hide) .videoOsdBottom');
-        if (!bottom) return;
-        if (bottom.__albumtintItemId !== item.Id) cancelPanelMotion();
-        bottom.__albumtintItemId = item.Id;
-        var zh = /^zh/i.test(document.documentElement.getAttribute('lang') || navigator.language || '');
-        if (!bottom.__albumtintPhone) {
-            // the header of a panel (lyrics, queue), as in Apple Music: the cover, the title over the artist, and the
-            // playing item's menu at the right
-            var head = document.createElement('div');
-            head.className = 'albumtint-phone-head';
-            var identity = document.createElement('button');
-            identity.type = 'button';
-            identity.className = 'albumtint-phone-identity';
-            identity.setAttribute('aria-label', 'Toggle playback controls');
-            identity.innerHTML = '<img alt=""><span><strong></strong><small></small></span>';
-            var more = document.createElement('button');
-            more.type = 'button';
-            more.className = 'albumtint-phone-more';
-            more.setAttribute('aria-label', zh ? '更多' : 'More');
-            more.innerHTML = '<i class="md-icon">more_horiz</i>';
-            more.onclick = function () {
-                // Emby's menu for the playing item (its ⋯ sits beside the big title, hidden while a panel is open)
-                var native = bottom.querySelector('.btnOsdMore');
-                if (native && !native.disabled) native.click();
-            };
-            head.append(identity, more);
-            var modes = document.createElement('div');
-            modes.className = 'albumtint-phone-modes';
-            [['shuffle', 'Shuffle', '.btnOsdShuffle-bottom'], ['repeat', 'Repeat', '.btnOsdRepeatMode-bottom']].forEach(function (spec) {
-                var button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'albumtint-mode-' + spec[0];
-                button.setAttribute('aria-label', spec[1]);
-                var icon = document.createElement('i');
-                icon.className = 'md-icon';
-                icon.textContent = spec[0];
-                button.appendChild(icon);
-                button.onclick = function () {
-                    var native = bottom.querySelector(spec[2]);
-                    if (native && !native.disabled) native.click();
-                };
-                modes.appendChild(button);
-            });
-            // the queue's heading, as in Apple Music: what plays next and the album it comes from
-            var queueHead = document.createElement('div');
-            queueHead.className = 'albumtint-phone-queuehead';
-            queueHead.innerHTML = '<strong></strong><small></small>';
-            queueHead.firstChild.textContent = zh ? '继续播放' : 'Continue Playing';
-            bottom.__albumtintQueueHead = queueHead;
-            bottom.prepend(head, modes, queueHead);
-            var idle, holdingControls = false;
-            function lyricsOpen() {
-                return root.classList.contains('albumtint-osd') &&
-                    matchMedia('(max-width: 40em)').matches &&
-                    !(window.BetterTheEmbySettings && window.BetterTheEmbySettings.phoneLayout === false) &&
-                    !!bottom.querySelector('.lyricsSection:not(.hide)');
-            }
-            function showControls(show) {
-                clearTimeout(idle);
-                var open = lyricsOpen();
-                var hidden = !show && open && !holdingControls;
-                var controls = bottom.querySelector('.videoOsdBottom-maincontrols');
-                if (controls) {
-                    if (!bottom.classList.contains('albumtint-lyrics-full')) {
-                        bottom.style.setProperty('--albumtint-controls-height', Math.ceil(controls.scrollHeight) + 'px');
-                    }
-                    if (hidden && controls.contains(document.activeElement)) identity.focus({ preventScroll: true });
-                    controls.inert = hidden;
-                }
-                bottom.classList.toggle('albumtint-lyrics-full', hidden);
-                if (!hidden && open && !holdingControls) idle = setTimeout(function () {
-                    showControls(false);
-                }, 3200);
-            }
-            identity.onclick = function () { showControls(bottom.classList.contains('albumtint-lyrics-full')); };
-            var touchY, touchHandled;
-            bottom.addEventListener('touchstart', function (e) {
-                touchHandled = false;
-                touchY = e.touches.length === 1 && e.target.closest('.lyricsSection') ? e.touches[0].clientY : null;
-                if (touchY != null) clearTimeout(idle);
-            }, { passive: true });
-            bottom.addEventListener('touchmove', function (e) {
-                if (touchHandled || touchY == null || !lyricsOpen() || !e.touches.length) return;
-                var dy = e.touches[0].clientY - touchY;
-                if (Math.abs(dy) < 24) return;
-                touchHandled = true;
-                showControls(dy > 0);
-                clearTimeout(idle);
-            }, { passive: true });
-            function endTouch() {
-                if (touchY != null) showControls(!bottom.classList.contains('albumtint-lyrics-full'));
-                touchY = null;
-            }
-            bottom.addEventListener('touchend', endTouch, { passive: true });
-            bottom.addEventListener('touchcancel', endTouch, { passive: true });
-            bottom.addEventListener('wheel', function (e) {
-                if (lyricsOpen() && e.target.closest('.lyricsSection') && Math.abs(e.deltaY) > 4) showControls(e.deltaY < 0);
-            }, { passive: true });
-            bottom.addEventListener('pointerdown', function (e) {
-                if (!e.target.closest('.videoOsdBottom-maincontrols') || !lyricsOpen()) return;
-                holdingControls = true;
-                showControls(true);
-                function release(event) {
-                    if (event.pointerId !== e.pointerId) return;
-                    holdingControls = false;
-                    window.removeEventListener('pointerup', release, true);
-                    window.removeEventListener('pointercancel', release, true);
-                    showControls(true);
-                }
-                window.addEventListener('pointerup', release, true);
-                window.addEventListener('pointercancel', release, true);
-            }, { passive: true });
-            var wasLyricsOpen = false;
-            new MutationObserver(function () {
-                var open = lyricsOpen();
-                if (open !== wasLyricsOpen) { wasLyricsOpen = open; showControls(true); }
-                modes.querySelectorAll('button').forEach(function (button, i) {
-                    var native = bottom.querySelector(i ? '.btnOsdRepeatMode-bottom' : '.btnOsdShuffle-bottom');
-                    if (!native) return;
-                    var pressed = String(native.classList.contains('toggleButton-active'));
-                    if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
-                    var glyph = native.querySelector('.md-icon');
-                    if (glyph && button.firstChild.textContent !== glyph.textContent) button.firstChild.textContent = glyph.textContent;
-                });
-            }).observe(bottom, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
-            bottom.__albumtintPhone = identity;
-            showControls(true);
-        }
-        var identity = bottom.__albumtintPhone;
-        var image = identity.querySelector('img');
-        if (playingUrl && image.getAttribute('src') !== playingUrl) image.src = playingUrl;
-        else if (!playingUrl) image.removeAttribute('src');
-        identity.querySelector('strong').textContent = item.Name || '';
-        identity.querySelector('small').textContent = (item.Artists || []).join(' · ') || item.AlbumArtist || '';
-        var from = bottom.__albumtintQueueHead && bottom.__albumtintQueueHead.querySelector('small');
-        if (from) from.textContent = item.Album ? (zh ? '来自 ' : 'From ') + item.Album : '';
-    }
 
     function isDisabled() {
         // turned off in the plugin's settings
